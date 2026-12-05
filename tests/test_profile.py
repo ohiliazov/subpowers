@@ -25,13 +25,10 @@ def subpowered(repo: Path) -> None:
     (repo / ".claude" / "subpowers.md").write_text("# Contract\n")
 
 
-def piloted(repo: Path) -> None:
+def piloted(repo: Path, version: str | None = None) -> None:
     (repo / "docs" / "subpowers").mkdir(parents=True)
-    (repo / "docs" / "subpowers" / "profile.md").write_text("pilot: someone\n")
-
-
-def settled(repo: Path, version: str) -> None:
-    (repo / "docs" / "subpowers" / "settings.md").write_text(f"- `plugin:` `{version}`\n")
+    plugin = f"plugin: {version}\n" if version else ""
+    (repo / "docs" / "subpowers" / "profile.md").write_text(f"pilot: someone\n{plugin}")
 
 
 def context(repo: Path) -> str:
@@ -47,24 +44,24 @@ def test_missing_profile_asks_for_the_pilot(tmp_path: Path) -> None:
     assert "name, handle or email" in asked
     assert ".gitignore" in asked
     assert "unknown (unattended)" in asked
-    assert "docs/subpowers/settings.md" in asked
-    assert f"- `plugin:` `{VERSION}`" in asked
+    assert f"plugin: {VERSION}" in asked
+    assert "`plugin:`" not in asked
+    assert "settings.md" not in asked
     assert "design" not in asked
 
 
 def test_older_recorded_version_reasks_with_current_answers(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path)
-    settled(tmp_path, "0.1.0")
+    piloted(tmp_path, "0.1.0")
 
     asked = context(tmp_path)
 
     assert "someone" in asked
     assert "keep" in asked
-    assert f"- `plugin:` `{VERSION}`" in asked
+    assert f"plugin: {VERSION}" in asked
 
 
-def test_missing_settings_reasks(tmp_path: Path) -> None:
+def test_profile_without_version_reasks(tmp_path: Path) -> None:
     subpowered(tmp_path)
     piloted(tmp_path)
 
@@ -73,16 +70,14 @@ def test_missing_settings_reasks(tmp_path: Path) -> None:
 
 def test_current_version_adds_nothing(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path)
-    settled(tmp_path, VERSION)
+    piloted(tmp_path, VERSION)
 
     assert prompt(tmp_path).stdout == ""
 
 
 def test_newer_recorded_version_adds_nothing(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path)
-    settled(tmp_path, "999.0.0")
+    piloted(tmp_path, "999.0.0")
 
     assert prompt(tmp_path).stdout == ""
 

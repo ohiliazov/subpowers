@@ -48,7 +48,7 @@ updated: YYYY-MM-DD
 ---
 ```
 
-* **Pilot:** `docs/subpowers/profile.md` is git-ignored and holds the single line `pilot: <value>`, who drives the
+* **Pilot:** `docs/subpowers/profile.md` is git-ignored and holds `pilot: <value>`, who drives the
   agent; artifacts copy `<value>`. Without it, ask for a name, handle or email first, then write and git-ignore it,
   even in a read-only skill. Unattended, write `unknown (unattended)` and list it under the spec's **Assumed**.
 * **Suggestions:** filed for duplication reaching outside a diff, review findings outside the task, and phase-close

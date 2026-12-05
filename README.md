@@ -84,8 +84,8 @@ through spec and the resulting work records it in `from`, a rejected one keeps i
 
 `pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
 (`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one. The
-committed `docs/subpowers/settings.md` holds a `plugin:` line with the version the pilot was confirmed with; when a
-newer plugin runs, the hook asks again and one `keep` confirms it. Designs are always local, one HTML file per page
+same file holds a `plugin:` line with the version the pilot was confirmed with; when a newer plugin runs, the hook
+asks again and one `keep` confirms it. Designs are always local, one HTML file per page
 under `docs/subpowers/design/`, never a published Artifact. Subpowers data lives under `docs/subpowers/`;
 `.claude/subpowers.md` only says how the repo runs.
 
@@ -137,8 +137,9 @@ names it in a message once per session, as it does a guard on a tool the hook ne
 
 ## Upgrading to 3.1
 
-* The first prompt after upgrading asks you to confirm the pilot, then writes `docs/subpowers/settings.md`. Design
-  canvases are always local files under `docs/subpowers/design/`; export any hosted canvas there.
+* The first prompt after upgrading asks you to confirm the pilot, then adds a `plugin:` line to
+  `docs/subpowers/profile.md`. Delete a `docs/subpowers/settings.md` left by 3.1.0. Design canvases are always local
+  files under `docs/subpowers/design/`; export any hosted canvas there.
 * `## Design` leaves the contract: move its `covers:`, `primitives:`, `icons:`, `labels:` and `workflow:` bullets to
   `docs/subpowers/design/index.md` (template: `subpowers/templates/design.md`), and any board state or approved
   version to `docs/subpowers/decisions/`.

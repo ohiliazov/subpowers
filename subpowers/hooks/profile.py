@@ -9,7 +9,6 @@ from pathlib import Path
 from common import CONTRACT, repo_root
 
 PROFILE = Path("docs/subpowers/profile.md")
-SETTINGS = Path("docs/subpowers/settings.md")
 MANIFEST = Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json"
 
 
@@ -22,7 +21,7 @@ def read(path: Path) -> str:
 
 
 def value(text: str, key: str) -> str | None:
-    found = re.search(rf"^(?:- )?`?{key}:`?\s*`?([^`\n]+?)`?\s*$", text, re.MULTILINE)
+    found = re.search(rf"^{key}:\s*(.+?)\s*$", text, re.MULTILINE)
     return found.group(1) if found else None
 
 
@@ -30,17 +29,16 @@ def ask(pilot: str | None, running: str) -> str:
     if pilot:
         lead = (
             f"subpowers updated to {running}: before anything else, ask the user whether `{pilot}` still pilots this "
-            f"work; a `keep` reply confirms it, any other answer replaces the `pilot:` line in {PROFILE}."
+            f"work; a `keep` reply confirms it, any other answer replaces the pilot line."
         )
     else:
         lead = (
             f"subpowers {running}: before anything else, ask the user for a name, handle or email (any one) to record "
-            f"who pilots this work; unattended, use `unknown (unattended)`. Write `pilot: <value>` as the single line "
-            f"of {PROFILE} and add {PROFILE} to .gitignore."
+            f"who pilots this work; unattended, use `unknown (unattended)`. Add {PROFILE} to .gitignore."
         )
     return (
-        f"{lead} Then write {SETTINGS} (committed) as the single line - `plugin:` `{running}`. These writes are "
-        "allowed in read-only skills. Then carry on with the request. Every subpowers artifact copies the pilot into "
+        f"{lead} Then write {PROFILE} as exactly two lines, no backticks: pilot: <value> and plugin: {running}. "
+        "This write is allowed in read-only skills. Then carry on with the request. Every subpowers artifact copies the pilot into "
         "its `pilot` field."
     )
 
@@ -53,9 +51,9 @@ def main() -> int:
     if not ((root / CONTRACT).is_file() or (root / "docs" / "subpowers").is_dir()):
         return 0
     running = json.loads(MANIFEST.read_text())["version"]
-    pilot = value(read(root / PROFILE), "pilot")
-    settings = read(root / SETTINGS)
-    if pilot and version(value(settings, "plugin") or "") >= version(running):
+    profile = read(root / PROFILE)
+    pilot = value(profile, "pilot")
+    if pilot and version(value(profile, "plugin") or "") >= version(running):
         return 0
     context = ask(pilot, running)
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": context}}))
