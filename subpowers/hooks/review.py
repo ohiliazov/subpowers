@@ -9,43 +9,32 @@ import subprocess
 import sys
 from pathlib import Path
 
+from common import contract, fingerprint, read_state, repo_root, section, write_state
+
 TURN_LIMIT = 40_000
 TOOL_LIMIT = 4_000
 TIMEOUT = 240
 DEFAULT_MODEL = "sonnet"
+SEEN = "review-seen"
 CHILD = "SUBPOWERS_REVIEW_CHILD"
 INSTRUCTIONS = """You are a strict reviewer. Judge ONLY the assistant's last turn below against the rules below.
 A violation is something the turn says or writes that a rule forbids, or something a rule requires that the turn
 skipped. Check the logic of what was written too: a plan must read as a plan and an actual timeline as what happened,
 and every statement must make sense in its own frame. Ignore rules the turn had no occasion to apply. Do not invent
-rules. Reply with JSON only, no prose: {"ok": true, "violations": []} or
-{"ok": false, "violations": [{"rule": "<the rule, quoted or numbered>", "where": "<message or file>", "why": "<what
-in the turn breaks it>"}]}."""
+rules. Reply with JSON only, no prose: {"ok": true, "violations": []} or {"ok": false, "violations": [{"rule":
+"<the rule, quoted or numbered>", "where": "<message or file>", "why": "<what in the turn breaks it>"}]}."""
 
 
-def repo_root(start: str) -> Path | None:
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"], cwd=start, check=True, capture_output=True, text=True
-        ).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
+def items(root: Path) -> list[str] | None:
+    found = section(contract(root), "Review")
+    if found is None:
         return None
-    return Path(out)
+    return [item.strip() for item in re.findall(r"^\s*[-*]\s+`([^`]+)`", found, re.MULTILINE)]
 
 
-def section(root: Path) -> list[str] | None:
-    path = root / ".claude" / "subpowers.md"
-    if not path.is_file():
-        return None
-    found = re.search(r"^## Review\s*$(.*?)(?=^## |\Z)", path.read_text(), re.MULTILINE | re.DOTALL)
-    if not found:
-        return None
-    return [item.strip() for item in re.findall(r"^\s*[-*]\s+`([^`]+)`", found.group(1), re.MULTILINE)]
-
-
-def settings(items: list[str]) -> tuple[list[str], str]:
+def settings(entries: list[str]) -> tuple[list[str], str]:
     files, model = [], DEFAULT_MODEL
-    for item in items:
+    for item in entries:
         if item.startswith("model:"):
             model = item.split(":", 1)[1].strip() or DEFAULT_MODEL
         elif not re.fullmatch(r"<[^>]*>", item):
@@ -138,7 +127,10 @@ def verdict(raw: str) -> dict:
 
 def report(violations: list[dict]) -> str:
     lines = [f"- {v.get('rule', '?')} — {v.get('where', '?')}: {v.get('why', '?')}" for v in violations]
-    head = f"subpowers review: {len(violations)} rule violation(s) in this turn; fix them before stopping"
+    head = (
+        f"subpowers review: {len(violations)} rule violation(s) in this turn; fix them, then reply with the correction "
+        "only: the user has already read the earlier answer, so do not send the earlier answer again"
+    )
     return "\n".join([head, *lines])
 
 
@@ -148,15 +140,21 @@ def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     if payload.get("stop_hook_active"):
         return 0
-    root = repo_root(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
-    items = section(root) if root else None
-    if items is None:
+    root = repo_root(payload)
+    listed_items = items(root) if root else None
+    if listed_items is None:
+        return 0
+    try:
+        tree = fingerprint(root)
+    except subprocess.CalledProcessError:
+        tree = ""
+    if tree and tree == read_state(root, SEEN):
         return 0
     transcript = Path(payload.get("transcript_path") or "")
     turn = last_turn(transcript) if transcript.is_file() else ""
     if not turn.strip():
         return 0
-    listed, model = settings(items)
+    listed, model = settings(listed_items)
     rules = "\n\n".join(f"### {path}\n{path.read_text(errors='replace')}" for path in rule_files(root, listed))
     prompt = f"{INSTRUCTIONS}\n\n## Rules\n\n{rules}\n\n## The assistant's last turn\n\n{turn}\n"
     try:
@@ -174,6 +172,8 @@ def main() -> int:
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"subpowers review not run: {type(exc).__name__}", file=sys.stderr)
         return 0
+    if tree:
+        write_state(root, SEEN, tree)
     violations = [v for v in decided.get("violations") or [] if isinstance(v, dict)]
     if not violations:
         return 0

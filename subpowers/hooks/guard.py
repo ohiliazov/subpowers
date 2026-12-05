@@ -4,16 +4,21 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
+from common import contract, repo_root, section
+
 RULE = re.compile(r"^\s*[-*]\s+(deny|ask|allow)\s+`([^`]+)`\s+`([^`]+)`\s+(?:—|--?)\s+(.+?)\s*$")
 PLACEHOLDER = re.compile(r"<[^>]*>")
+BULLET = re.compile(r"^\s*[-*]\s+\S")
+STRAY_PREVIEW = 60
 DEFAULTS = Path(__file__).resolve().parent / "guards.md"
-PLAN_PATH = re.compile(r"^\s*[-*]\s+`(dir|archive):`\s+`([^`]+)`", re.MULTILINE)
+OPT_OUT = re.compile(r"^\s*[-*]\s+`?dir:`?\s*`?none`?\s*$", re.MULTILINE)
+ARCHIVE = r"docs/subpowers/plans/archive"
+WATCHED = ("Bash", "Read", "Grep", "Glob")
 
 
 class Guard(NamedTuple):
@@ -23,51 +28,35 @@ class Guard(NamedTuple):
     reason: str
 
 
-def repo_root(start: str) -> Path | None:
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"], cwd=start, check=True, capture_output=True, text=True
-        ).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
-        return None
-    return Path(out)
-
-
-def section(text: str, name: str) -> str:
-    found = re.search(rf"^## {name}\s*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
-    return found.group(1) if found else ""
-
-
 def parse(text: str) -> list[Guard]:
     parsed = [Guard(*match.groups()) for line in text.splitlines() if (match := RULE.match(line))]
     return [guard for guard in parsed if not PLACEHOLDER.fullmatch(guard.tool)]
 
 
-def plan_paths(plans: str) -> dict[str, str]:
-    found = dict(PLAN_PATH.findall(plans))
-    paths = {}
-    if found.get("dir", "none") != "none":
-        paths["plans"] = re.escape(found["dir"].rstrip("/"))
-    archive = re.split(r"<|YYYY", found.get("archive", ""))[0]
-    if "/" in archive:
-        paths["archive"] = re.escape(archive[: archive.rindex("/")])
-    return paths
+def keeps_plans(text: str) -> bool:
+    return not OPT_OUT.search(section(text, "Plans") or "")
 
 
-def defaults(paths: dict[str, str]) -> list[Guard]:
-    filled = []
-    for guard in parse(DEFAULTS.read_text()):
-        needed = re.findall(r"\{(plans|archive)\}", guard.pattern)
-        if all(key in paths for key in needed):
-            pattern = re.sub(r"\{(plans|archive)\}", lambda match: paths[match.group(1)], guard.pattern)
-            filled.append(guard._replace(pattern=pattern))
-    return filled
+def defaults(text: str) -> list[Guard]:
+    rules = parse(DEFAULTS.read_text())
+    return rules if keeps_plans(text) else [guard for guard in rules if ARCHIVE not in guard.pattern]
 
 
-def guards(root: Path) -> list[Guard]:
-    path = root / ".claude" / "subpowers.md"
-    text = path.read_text() if path.is_file() else ""
-    return parse(section(text, "Guards")) + defaults(plan_paths(section(text, "Plans")))
+def guards(text: str) -> list[Guard]:
+    return parse(section(text, "Guards") or "") + defaults(text)
+
+
+def strays(text: str) -> list[str]:
+    lines = (section(text, "Guards") or "").splitlines()
+    return [line.strip()[2:] for line in lines if BULLET.match(line) and not RULE.match(line)]
+
+
+def unreachable(text: str) -> list[str]:
+    return [
+        f"{guard.decision} `{guard.tool}`"
+        for guard in parse(section(text, "Guards") or "")
+        if not any(re.fullmatch(guard.tool, tool) for tool in WATCHED)
+    ]
 
 
 def matching(rules: list[Guard], tool: str, inputs: dict) -> Guard | None:
@@ -78,9 +67,13 @@ def matching(rules: list[Guard], tool: str, inputs: dict) -> Guard | None:
     return None
 
 
-def approvals(session: str) -> Path:
+def state(session: str, suffix: str) -> Path:
     base = Path(os.environ.get("SUBPOWERS_STATE_DIR") or Path(tempfile.gettempdir()) / "subpowers-approvals")
-    return base / f"{re.sub(r'[^A-Za-z0-9_-]', '_', session)}.json"
+    return base / f"{re.sub(r'[^A-Za-z0-9_-]', '_', session)}{suffix}"
+
+
+def approvals(session: str) -> Path:
+    return state(session, ".json")
 
 
 def approved(session: str) -> set[str]:
@@ -94,32 +87,66 @@ def remember(session: str, guard: Guard) -> None:
     path.write_text(json.dumps(sorted(approved(session) | {guard.pattern})))
 
 
-def main() -> int:
-    payload = json.loads(sys.stdin.read() or "{}")
-    root = repo_root(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
-    if root is None:
-        return 0
-    guard = matching(guards(root), payload.get("tool_name", ""), payload.get("tool_input") or {})
+def stray_warning(session: str, text: str) -> str | None:
+    found, unseen = strays(text), unreachable(text)
+    marker = state(session, ".warned")
+    if not (found or unseen) or not session or marker.exists():
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    parts = ["subpowers guard: .claude/subpowers.md ## Guards"]
+    if found:
+        previews = "; ".join(
+            f"«{line[:STRAY_PREVIEW]}…»" if len(line) > STRAY_PREVIEW else f"«{line}»" for line in found
+        )
+        parts.append(
+            f"has bullets the hook cannot read, so they guard nothing: {previews}. A guard is "
+            "`- <deny|ask|allow> `<tool regex>` `<input regex>` — <reason>`; a rule that needs judgment belongs in a "
+            "file listed under ## Review."
+        )
+    if unseen:
+        parts.append(
+            f"has guards on tools the hook never sees, so they guard nothing: {'; '.join(unseen)}. The hook runs "
+            f"only for {'|'.join(WATCHED)}."
+        )
+    return " ".join(parts)
+
+
+def decide(guard: Guard | None, session: str) -> dict | None:
     if guard is None or guard.decision == "allow":
-        return 0
-    session = payload.get("session_id") or ""
-    if payload.get("hook_event_name") == "PostToolUse":
-        if guard.decision == "ask" and session:
-            remember(session, guard)
-        return 0
+        return None
     if guard.decision == "ask" and guard.pattern in approved(session):
-        decision = {
+        return {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow",
             "permissionDecisionReason": f"subpowers guard: approved earlier this session ({guard.reason})",
         }
-    else:
-        decision = {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": guard.decision,
-            "permissionDecisionReason": f"subpowers guard: {guard.reason}",
-        }
-    print(json.dumps({"hookSpecificOutput": decision}))
+    return {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": guard.decision,
+        "permissionDecisionReason": f"subpowers guard: {guard.reason}",
+    }
+
+
+def main() -> int:
+    payload = json.loads(sys.stdin.read() or "{}")
+    root = repo_root(payload)
+    if root is None:
+        return 0
+    text = contract(root)
+    guard = matching(guards(text), payload.get("tool_name", ""), payload.get("tool_input") or {})
+    session = payload.get("session_id") or ""
+    if payload.get("hook_event_name") == "PostToolUse":
+        if guard is not None and guard.decision == "ask" and session:
+            remember(session, guard)
+        return 0
+    output = {}
+    if decision := decide(guard, session):
+        output["hookSpecificOutput"] = decision
+    if warning := stray_warning(session, text):
+        output["systemMessage"] = warning
+    if output:
+        print(json.dumps(output))
     return 0
 
 

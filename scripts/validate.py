@@ -203,7 +203,7 @@ def main() -> int:
         if not match:
             fail(f"{DEFAULT_GUARDS.relative_to(ROOT)}:{lineno}: not `- <deny|ask|allow> `tool` `pattern` — reason`")
             continue
-        for regex in (match.group(2), re.sub(r"\{(plans|archive)\}", "x", match.group(3))):
+        for regex in (match.group(2), match.group(3)):
             try:
                 re.compile(regex)
             except re.error as exc:

@@ -39,18 +39,19 @@ command per bullet, run from the repo root in order. They run only when the
 working tree's content differs from the last green run, so keep them to checks
 that are fast enough to run on every changed turn. A failing gate blocks the
 turn with the command's last 40 lines, once per tree state: stopping again on
-the same failing tree is allowed with a warning. The hook times out after 600 s.
-Gitignore `.claude/.gate-green` and `.claude/.gate-red`, where the hook keeps
-its state. Replace the placeholder below; an unfilled `<...>` bullet is skipped.
+the same failing tree is allowed with a warning. The hook times out after 600 s
+and keeps its state in `.git/subpowers/`. Replace the placeholder below; an
+unfilled `<...>` bullet is skipped.
 
 - `<lint command>`
 
 ## Review
 
-Rule files the plugin's review hook judges every finished turn against, one
+Rule files the plugin's review hook judges a finished turn against, one
 backticked path per bullet, relative to the repo root. Every `CLAUDE.md` above
 the repo up to `~`, and `~/.claude/CLAUDE.md`, are added automatically. An
-optional `model: <name>` bullet picks the judge (default `sonnet`). A violation
+optional `model: <name>` bullet picks the judge (default `sonnet`). The judge
+runs only when the working tree changed since its last review, and a violation
 blocks the turn once with the rule and the reason. Delete this section to turn
 the review off; an unfilled `<...>` bullet is skipped.
 
@@ -66,9 +67,14 @@ as JSON (`{"command": "git push"}`). The first matching guard wins: `deny`
 blocks the call and hands the agent the reason, `ask` puts it to the user,
 `allow` lets it through. Put narrower guards above broader ones.
 
-These run before the plugin's default guards (`hooks/guards.md`: force-push,
-whole-repo destructive git, installs, the plan archive, whole-plan reads), so an
-`allow` here overrides a default. An unfilled `<...>` bullet is skipped.
+The hook sees only `Bash`, `Read`, `Grep` and `Glob` calls; a guard on another
+tool guards nothing and is named in a warning. These run before the plugin's
+default guards (`hooks/guards.md`: force-push, whole-repo destructive git,
+installs, reading `.env` secrets, the plan archive), so an `allow` here
+overrides a default. An unfilled `<...>`
+bullet is skipped. Every other bullet here must be a guard: one the hook cannot
+read guards nothing, and the hook names it once per session. A rule that needs
+judgment goes in a file listed under `## Review` instead.
 
 - ask `<tool>` `<input regex>` — <reason>
 
@@ -87,30 +93,28 @@ clicking through a UI or guessing. Fill in the ones that exist here.
 
 ## Plans
 
-- `dir:` `docs/subpowers/plans/`
-- `archive:` `docs/subpowers/plans/archive/YYYY-MM-DD-<slug>/`
-
-Where `subpowers-plan` writes plan files and where it moves them once complete.
-If this project does not want plan files on disk, say so here instead:
-`dir: none` — plans then stay in the conversation and `subpowers-plan`'s
-handoff-record guarantee is off.
+Every subpowers artifact lives under `docs/subpowers/` (plans, suggestions,
+decisions, audits; see `subpowers-plan` §2). To keep plan files off disk, make
+`dir: none` the one bullet here; plans then stay in the conversation and the
+handoff record is off. Without that bullet plans are written as usual.
 
 ## Design
 
+- `workflow:` `<a file holding this project's own design process, followed in place of the canvas rounds>`
 - `source:` `<link or path: a Figma file, a design canvas, mockups under docs/design/>`
 - `covers:` `<which pages, screens or components it defines, and at which widths>`
-- `preferences:` `<the owner's confirmed design taste, read in full before any round>`
-- `decisions:` `<where a page's design decisions are recorded, e.g. docs/design/<page>/decisions.md>`
 - `primitives:` `<the one table (a Markdown or CSV file) listing every approved primitive by its code file>`
 - `icons:` `<the one board holding every approved icon>`
 - `labels:` `<badge text for created, selected and approved boards>`
 
 Designs listed here are binding specs, not inspiration. The skills read the
 relevant part before touching anything it covers, build it as drawn (structure,
-styles, copy, order), and ask before any deviation. `subpowers-design` reads the
+styles, copy, order), and ask before any deviation. Design taste and each page's
+decisions live in `docs/subpowers/decisions/`. `subpowers-design` reads the
 rest when it draws: one canvas per page, the primitives table and the icons board
-looked at first, and every board badged with its state. Delete this section if
-the project has no designs.
+looked at first, and every board badged with its state. A `workflow:` file
+replaces those canvas rounds with the project's own process; delete the bullet
+to keep them. Delete this section if the project has no designs.
 
 ## Evidence
 

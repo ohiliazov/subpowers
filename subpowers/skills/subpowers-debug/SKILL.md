@@ -9,50 +9,41 @@ description: >
 # Debug
 
 <directives>
-Do not guess at fixes. Establish the root cause first, then change exactly one thing.
+No guessed fixes. Find the root cause, then change exactly one thing.
 </directives>
 
 ## 1. Investigation
 
-Do not proceed until you can state: **"I know what is wrong and exactly where it lives."**
+Continue only once you can say what is wrong and exactly where it lives.
 
-1. **Read the error:** Parse it in full — stack trace, line numbers, exact message. Do not skim.
-2. **Reproduce it:** Identify the exact trigger, and confirm it fires every time.
-3. **Check recent changes:** Run `git diff --stat HEAD~3`, then read the diff of only the files on the failing path.
-4. **Isolate the layer:** Log at each boundary (API → service → datastore). Run once to find which layer breaks before
-   changing anything.
-5. **Know the expected result:** If a design covers the broken surface, it defines what correct looks like. Do not
-   fix toward your own idea of it.
-6. **Check state directly:** Confirm state through terminal commands and datastore queries — the contract's
-   `## Inspect` section. Reserve the browser for failures that are genuinely visual.
+1. Read the whole error: stack trace, lines, message.
+2. Reproduce it reliably.
+3. `git diff --stat HEAD~3`, then the diffs of files on the failing path only.
+4. Log at each boundary (API → service → datastore) and run once to find the failing layer.
+5. A design covering the surface defines correct; do not fix toward your own idea of it.
+6. Check state directly with the contract's `## Inspect`; a browser only for visual failures.
 
 ## 2. Hypothesis
 
-Form exactly one: *"The root cause is [X] because [Y]."* Be specific.
+Exactly one: "The root cause is X because Y."
 
 ## 3. Failing test
 
-Write a test in the project's own framework and idiom. Run `test-one`. It must fail for the exact reason you
-hypothesized — not a missing import, not a broken fixture.
+In the project's own idiom, run with `test-one`. It fails for the hypothesized reason, not a missing import or a broken
+fixture.
 
 ## 4. Fix and verify
 
-* **Strip instrumentation:** Remove every log line added while isolating the layer. Diagnostic noise left in the
-  diff is not part of the fix.
-* **One change:** A single precise change targeting the root cause.
-* **Verify:** Run the failing test — it must pass. Then run the full suite via `subpowers-check`, with its §2 bounded
-  output.
-* **Record:** If bound to a plan, record the fix in `## Corrections`.
+Remove the diagnostic logging, make one change at the root cause, pass the test, then run the full suite through
+`subpowers-check` with its §2 bounded output. In a plan, record the fix in `## Corrections`.
 
 ## 5. Three-strike limit
 
-If the fix fails, return to step 1 with what you just learned.
+A failed fix returns to Step 1 with what it taught.
 
-* **Limit:** After **3 failed attempts**, halt. The architecture itself is likely at fault.
-* **Rollback:** Do not reset the working tree. `git restore .` and `git reset --hard` are forbidden here: both act on
-  the whole repository, the tree may hold staged or unstaged work that is not yours, and neither command can tell the
-  difference. Name the files you changed during this investigation and offer exactly two scoped options —
-  `git restore -- <those paths>` to discard them, or `git stash push -m "debug: <hypothesis>" -- <those paths>` to
-  shelve them for inspection. Wait for an answer before running either. Leaving a littered tree is a lesser failure
-  than destroying work you did not create.
-* **Blocked plans:** Set `status: blocked` in the plan with a one-sentence `blocker`, and report back before yielding.
+* After **3 failed attempts**, or three reports that it is still broken, stop. Name the assumption the attempts shared
+  and ask one question that would settle it.
+* **Rollback:** whole-repo resets and restores are forbidden: the tree may hold work that is not yours. Name the files
+  you changed and offer `git restore -- <paths>` or `git stash push -m "debug: <hypothesis>" -- <paths>`; wait for an
+  answer.
+* In a plan, set `status: blocked` with a one-sentence `blocker` and report.

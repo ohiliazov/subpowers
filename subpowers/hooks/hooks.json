@@ -2,6 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
@@ -29,10 +30,22 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/profile.py\"",
             "timeout": 10
           }
         ]

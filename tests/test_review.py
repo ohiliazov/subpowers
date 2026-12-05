@@ -111,6 +111,7 @@ def test_violation_blocks_with_rule_and_reason(repo: Path, log: Path, tmp_path: 
     assert result.returncode == 2
     assert "Never write «same again»" in result.stderr
     assert "says далі таке саме" in result.stderr
+    assert "do not send the earlier answer again" in result.stderr
 
 
 def test_judge_sees_rules_and_only_the_last_turn(repo: Path, log: Path, tmp_path: Path) -> None:
@@ -143,3 +144,26 @@ def test_broken_judge_warns_and_allows(repo: Path, log: Path, tmp_path: Path) ->
 
     assert result.returncode == 0
     assert "review not run" in result.stderr
+
+
+def test_unchanged_tree_since_last_review_skips_the_judge(repo: Path, log: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+    (tmp_path / "seen.txt").unlink()
+
+    result = stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+
+    assert result.returncode == 0
+    assert not (tmp_path / "seen.txt").exists()
+
+
+def test_changed_tree_is_judged_again(repo: Path, log: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+    (tmp_path / "seen.txt").unlink()
+    (repo / "app.txt").write_text("changed\n")
+
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+
+    assert (tmp_path / "seen.txt").exists()
+    assert not (repo / ".git" / "review-shape.jsonl").exists()

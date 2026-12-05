@@ -54,8 +54,8 @@ Fill in what applies and delete the rest:
 | `## Gates`                           | Commands the Stop hook runs before a turn may end, whenever the tree changed since the last green run.          |
 | `## Guards`                          | Tool calls the PreToolUse hook denies, puts to the user or allows, ahead of the plugin's default guards.         |
 | `## Inspect`                         | Direct read-only state checks, strictly preferred over guessing or clicking through a UI.                       |
-| `## Plans`                           | Where plans are written and archived (`dir: none` opts out). Plans are found by a grep over their state blocks, read outline-first, and the archive stays closed unless asked. |
-| `## Design`                          | Binding designs and what they cover — read before building, built as drawn, deviations asked first. Also the taste file, the decisions record, the primitives table, the icons board and the state badges `subpowers-design` draws with. |
+| `## Plans`                           | `dir: none` keeps plan files off disk. Otherwise plans live in `docs/subpowers/plans/`, are found by a grep over their state blocks, read outline-first, and the archive stays closed unless asked. |
+| `## Design`                          | Binding designs and what they cover — read before building, built as drawn, deviations asked first. Also the primitives table, the icons board and the state badges `subpowers-design` draws with, or a `workflow:` file it follows in place of its canvas rounds. |
 | `## Evidence`                        | Extra claim → evidence rows that a standard green suite doesn't cover.                                          |
 | `## Project rules`                   | Checklist items, or `See <file> §<heading>` references to the rules where they already live — applied during Implement's self-review. |
 | `## Reindex / regeneration triggers` | Changes that demand an out-of-band step someone must be told about.                                             |
@@ -66,6 +66,24 @@ contract so the next session skips that round-trip.
 
 This is the exact reason the skillset is portable. A hardcoded `docker compose exec db psql -d myapp` is not slightly
 wrong in a Go repo; it's an instruction that's actively corrupted. Commands live in the repo that owns them.
+
+## Artifacts
+
+Everything the skills write lives under `docs/subpowers/`, defined once in `subpowers-plan` §2:
+
+| Folder         | Holds                                                                  |
+|:---------------|:-----------------------------------------------------------------------|
+| `plans/`       | Specs and plans; finished ones move to `plans/archive/`.               |
+| `suggestions/` | One improvement per file: `open`, `accepted` or `rejected`.            |
+| `decisions/`   | Design taste and each page's decisions record.                         |
+| `audits/`      | Review reports from implement's escalation and plan's phase close.     |
+
+Every artifact opens with `kind`, `status`, `pilot` and `updated`. Suggestions come from review: duplication outside a
+diff, findings outside the task, phase-close findings. Nothing in one is acted on without your yes; an accepted one goes
+through spec and the resulting work records it in `from`, a rejected one keeps its reason so it is not raised again.
+
+`pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
+(`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one.
 
 ## Per-Project Overrides
 
@@ -80,7 +98,7 @@ contract's `## Gates`, fingerprints the working tree's content (tracked and untr
 gates only if that fingerprint differs from the last green one. A failure blocks the turn and hands the agent the
 command and its last 40 lines. Each failing tree is reported once: stopping again on it, including on a turn that
 changed nothing, is allowed with a warning rather than looping. The repo is `CLAUDE_PROJECT_DIR`, so a `cd` elsewhere
-does not move the gate. The hook times out after 600 s. No contract, or no `## Gates`, and the hook does nothing.
+does not move the gate. State lives in `.git/subpowers/`. The hook times out after 600 s. No contract, or no `## Gates`, and the hook does nothing.
 
 The gates are shell commands from the repo's own contract and run at every changed Stop with no prompt, like any
 project hook: enable the plugin only in repos whose contract you trust.
@@ -88,28 +106,38 @@ project hook: enable the plugin only in repos whose contract you trust.
 ## The Review Hook
 
 Gates check what tools can check; `hooks/review.py` checks the rest. When a turn ends in a repo whose contract has a
-`## Review` section, the hook sends the turn (assistant messages and tool inputs since the last user message, capped at
+`## Review` section and the working tree changed since the last review, the hook sends the turn (assistant messages and tool inputs since the last user message, capped at
 40,000 characters) and the rule files to a separate `claude -p` judge with no tools, no hooks and no saved session. The
 rule files are the section's backticked paths plus every `CLAUDE.md` from the repo's parent up to `~` and
-`~/.claude/CLAUDE.md`. A `model: <name>` bullet picks the judge's model (default `sonnet`). Violations block the turn
-with each rule, where it broke and why; the next stop is allowed, so a disputed verdict never loops. A judge that
+`~/.claude/CLAUDE.md`. A `model: <name>` bullet picks the judge's model (default `sonnet`). A violation blocks the turn
+with each rule, where it broke and why, and asks for the correction only, since the answer is already on screen; the
+next stop is allowed, so a disputed verdict never loops. A turn that changed no files is not reviewed. A judge that
 fails or times out (240 s) lets the turn end with a `review not run` warning. No contract, or no `## Review`, and the
-hook does nothing. Each review is one model call per finished turn and counts against your usage.
+hook does nothing. Each review is one model call and counts against your usage.
 
 ## The Guard Hook
 
-Prose rules can be skipped; a guard cannot. Before every tool call, `hooks/guard.py` matches the tool name (full
+Prose rules can be skipped; a guard cannot. Before every `Bash`, `Read`, `Grep` or `Glob` call, `hooks/guard.py` matches the tool name (full
 match) and the call's input as JSON (search) against the contract's `## Guards`, then the plugin's defaults in
 [`hooks/guards.md`](subpowers/hooks/guards.md). The first match decides: `deny` blocks the call and hands the agent the
 guard's reason, `ask` turns it into a permission prompt, `allow` lets it through, which is how a contract overrides a
 default. An `ask` asks once per session: when the user approves it and the call runs, a `PostToolUse` hook remembers
 that guard for the session, and its later matches go through without a prompt. A new session asks again.
 
-The defaults hold in every repo, contract or not: no force-push, no whole-repo destructive git, no install without a
-prompt. With a `## Plans` directory they also keep the archive closed to reading unless the user approves (moving a
-finished plan into it, or excluding it from a search, needs no prompt), and stop a plan being read whole instead of
-outline-first. Use contract guards for the project's own rules a single tool call breaks; rules
-that need judgment belong to the review hook.
+The defaults hold in every repo, contract or not: no force-push, no whole-repo destructive git, no install and no
+read of a `.env` secrets file (`.env.example` excepted) without a prompt. Unless `## Plans` says `dir: none`, they also
+keep `docs/subpowers/plans/archive` closed to reading unless the user approves (moving a finished plan into it, or
+excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
+that need judgment belong to the review hook. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
+names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 3.0
+
+* Artifacts move under `docs/subpowers/`; `## Plans` `dir:`/`archive:` paths and `## Design` `preferences:`/`decisions:`
+  are gone. Move existing plans to `docs/subpowers/plans/` and design decisions to `docs/subpowers/decisions/`.
+* Delete `.claude/.gate-green`, `.claude/.gate-red` and their `.gitignore` lines; state now lives in `.git/subpowers/`.
+* The review no longer splits shape from substance; `.git/review-shape.jsonl` can be deleted.
+* The default guard against reading a whole plan is gone; reading outline-first stays a skill rule.
 
 ## Validating changes
 

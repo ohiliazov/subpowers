@@ -29,7 +29,7 @@ def stop(repo: Path, active: bool = False) -> subprocess.CompletedProcess[str]:
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     git(tmp_path, "init", "-q")
-    (tmp_path / ".gitignore").write_text(".claude/.gate-green\n.claude/.gate-red\nran.log\n")
+    (tmp_path / ".gitignore").write_text("ran.log\n")
     (tmp_path / "app.txt").write_text("one\n")
     return tmp_path
 
@@ -46,7 +46,8 @@ def test_passing_gate_writes_stamp(repo: Path) -> None:
     result = stop(repo)
 
     assert result.returncode == 0
-    assert (repo / ".claude" / ".gate-green").read_text().strip()
+    assert (repo / ".git" / "subpowers" / "gate-green").read_text().strip()
+    assert not (repo / ".claude" / ".gate-green").exists()
 
 
 def test_unchanged_tree_skips_gates(repo: Path) -> None:

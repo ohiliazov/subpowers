@@ -14,137 +14,96 @@ description: >
 # Design
 
 <directives>
-A canvas records decisions; it is not a scrapbook. Every board has exactly one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Primitives come from the primitives table and icons from the icons board first; a missing one is announced in chat and on the canvas.
+A canvas records decisions. Every board has one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Reuse primitives and icons first; announce any missing one.
 </directives>
 
 ## 1. Ground the round
 
-* **Contract:** Read `.claude/subpowers.md`'s `## Design` section: `source:` (where each page's canvas lives),
-  `preferences:` (the owner's confirmed taste), `decisions:` (where a page's decisions are recorded), `primitives:` (the
-  table of shared components), `icons:` (the shared icons board) and `labels:` (badge text per state). With no contract, find them in the repo, state
-  them, and get them confirmed once before the first round.
-* **Read before drawing:** the preferences file in full, the page's decisions record, the canvas's current boards, and
-  every open comment thread on it. All comments first, then the work.
-* **User first:** Write down who opens the page, what they want to learn there, and in what order. Every block answers
-  one item on that list. The data the backend happens to have, or the shape it arrives in (laps, splits, files, calendar
-  weeks), is never the starting point.
-* **Grill the idea:** Unless a signed-off spec already covers it, grill it with `subpowers-spec` Step 2 before the
-  first board. The goal it settles is the yardstick the finished page is judged by.
-* **Real data:** Draw on the owner's real data, read through the contract's `## Inspect` commands. Placeholder data
-  hides the layout problems real values cause.
+* **Project workflow:** a `workflow:` file in the contract's `## Design` replaces §2–§6; this section and §7 still
+  apply.
+* **Contract:** `## Design` names `source:` (each page's canvas), `primitives:` (the shared components table),
+  `icons:` (the icons board) and `labels:` (badge text per state). Without a contract, find them and confirm once.
+* **Decisions:** taste lives in `docs/subpowers/decisions/design-preferences.md` and each page's choices in
+  `docs/subpowers/decisions/<page>.md`, both with `subpowers-plan` §2's frontmatter.
+* **Read before drawing:** the preferences in full, the page's decisions, the canvas's boards and every open thread.
+* **User first:** write who opens the page, what they want to learn and in what order; every block answers one item.
+  The backend's data shape is never the starting point.
+* **Grill** with `subpowers-spec` Step 2 unless a signed-off spec covers it. Its goal is the yardstick.
+* **Real data** through the contract's `## Inspect`, never placeholders.
 
 ## 2. Canvas structure
 
-* **One page, one canvas.** Everything designed for a page lives on that page's canvas. A component never gets a canvas
-  of its own; the only shared canvas is the icons board. Primitives are a table, and a table never goes on a canvas.
-* **Areas:** a page canvas has the page layout (desktop and phone), approved components grouped together, and a work
-  area holding the current round and the board it builds on. Sticky notes explain each round.
-* **A board is a pair:** a desktop board and its phone board share one name, one state and one badge.
-* **Never overwrite:** a new iteration is a new board with its own numbered name beside the one it builds on, never an
-  edit over it. A new round runs across the previous round's direction: a round laid out top to bottom gets its next
-  round in a row to the right of the selected board, and a row gets its next round in a column under it. The one board
-  edited in place is the approved page layout, filled with each component as it is approved.
-* **The repo copy is the source of truth:** export the canvas to the repository in the same change that creates or
-  updates it. When a published canvas link does not open, publish the repo copy at once and continue there.
+* **One page, one canvas.** No canvas for a component; the icons board is the only shared one. Primitives are a table
+  in a Markdown or CSV file, never on a canvas.
+* **Areas:** the page layout (desktop and phone), approved components, and a work area with the current round beside
+  the board it builds on. Sticky notes explain each round.
+* **A board is a pair:** desktop and phone share one name, state and badge.
+* **Never overwrite:** each iteration is a new numbered board. A new round runs across the previous one's direction.
+  Only the approved page layout is edited in place, filled with each component as it is approved.
+* **The repo copy is the source of truth:** export the canvas in the same change that edits it. If a published link
+  breaks, republish from the repo copy.
 
 ## 3. Board lifecycle
 
 | State | Badge | Set by | On the canvas |
 |-------|-------|--------|---------------|
-| created | pending | drawing it | sits in the work area beside the board it builds on |
-| selected | best, not approved | the owner picking it for more work | its round's other boards and the unapproved board it built on are deleted; it stays as the reference for the next round |
-| rejected | none | the owner turning it down, or any hesitant comment | deleted in the same change |
-| approved | approved | the owner's explicit approval only | moves to the approved area; every other unapproved board answering the same question is deleted; the page layout is filled with it in the same change |
+| created | pending | drawing it | in the work area beside its base |
+| selected | best, not approved | the owner picking it | the round's other boards and its unapproved base are deleted |
+| rejected | none | the owner declining, or any hesitant comment | deleted in the same change |
+| approved | approved | explicit approval only | moves to the approved area; rivals deleted; the page layout is filled with it |
 
-* **A pick is not an approval.** "Go with C", "B is better", "best of these" select a board. Only an explicit approval
-  approves it. Any hesitant comment is a no.
-* **Harvest before deleting:** what the owner liked in a board about to be deleted is written into the page's
-  decisions record as a carried detail, in the same change. Deleting a board never loses a liked part.
-* **Threads first:** a board is deleted only after every thread on it has a reply. Threads stay open; the owner
-  resolves them.
-* **One approved page layout.** Two approved layout pairs coexist only during finalization's micro-adjustments, until
-  the owner approves one of them.
-* **Badges everywhere:** every board carries its state badge in the contract's `labels:` text, updated in the same
-  change as the state.
+* A pick ("go with C") selects; only explicit approval approves. Hesitation is a no.
+* Before deleting a board, write what the owner liked in it into the page's decisions file.
+* Delete a board only after every thread on it has a reply. The owner resolves threads.
+* Two approved layouts coexist only during finalization, until one is approved.
+* Every badge uses `labels:` and changes with the state.
 
 ## 4. Primitives and icons
 
-* **What a primitive is:** a reusable component that more than one board builds on (a marker, a pill, a band, a row),
-  with one target file in code. The primitives table has one row per file: what it is, the page canvases that draw it,
-  notes. It lives in a file made for tables (Markdown, CSV), never on a canvas: a table on a canvas is a misuse of the
-  tool. Rendered copies stay on the page canvases the table names.
-* **Look there first:** before drawing any element, find it in the primitives table and copy its rendered markup from a
-  canvas the table names, or convert it from its code file when no canvas draws it; before drawing any icon, look on
-  the icons board. Reuse it exactly (same paths, tokens, sizes), copying everything it depends on (hidden definitions,
-  colour classes), and render it once before showing it.
-* **Missing primitive:** draw it on the board that needs it, put a warning on that board naming the missing primitive,
-  and say so in chat in the same message that links the board. Both, every time.
-* **Missing icon:** the same, with the warning on the icons canvas as well as on the board that needs it. A new icon is
-  derived from the closest approved icon family, never drawn from nothing.
-* **Recorded on approval:** when the board that introduced a primitive is approved, its row goes into the primitives
-  table in the same change, named by its target in code with the canvas that draws it; an approved icon is copied onto
-  the icons board. Its warnings are removed. The table and the icons board hold approved items only.
+* **Primitive:** a reusable component more than one board uses, with one target file in code; one table row per file
+  (what, which canvases draw it, notes).
+* **Look first:** copy an element's rendered markup from a canvas the table names (or convert its code file), and an
+  icon from the icons board. Reuse it exactly with everything it depends on, and render it before showing.
+* **Missing:** draw it, warn on the board that needs it (and on the icons board for an icon), and say so in chat in the
+  same message. A new icon derives from the closest approved family.
+* **On approval:** add the primitive's row or copy the icon to the icons board, and remove its warnings. Both hold
+  approved items only.
 
 ## 5. Phases
 
-A page moves through three phases in order. A phase is finished only when its exit holds.
-
 ### 5.1 Page layout MVP
 
-* The general layout and the basic idea of each block's data representation: which block answers which question, its
-  width and its place on desktop and phone. No concrete visuals, animation, units or data detail yet.
-* Where a block repeats for several items (days, sports, legs), one skeleton is designed first: its parts, which part
-  applies to which item and why, and its desktop and phone layout. Every item fills the same skeleton.
-* 2–4 layouts, at least one unexpected: a different form, model or interaction, not a variation.
-* **Exit:** one approved layout pair.
+Which block answers which question, its width and place on desktop and phone; no visuals or data detail. A repeated
+block gets one skeleton first. 2–4 layouts, at least one unexpected. **Exit:** one approved layout pair.
 
 ### 5.2 Components
 
-* Each block of the approved layout gets its concrete form, unless the owner explicitly approved that block as it
-  stands.
-* **Reasons before drawing:** for every option write down the question it answers, the unit it judges by, and why that
-  unit is the reader's own. An option without its reasons is not drawn.
-* 3–4 options on real data, at least one unexpected. Each is drawn twice: alone, and in place in the assembled page at
-  its real width, desktop and phone, next to the blocks approved so far.
-* **Sibling audit before showing:** same parts, same form, same width as its siblings; no number repeated elsewhere on
-  the page; one signature visual per page, the other blocks in the form native to their data. The round's notes state
-  the audit's result.
-* **Exit:** every block approved and already filled into the page layout.
+Each block gets its form unless approved as it stands. For every option write the question it answers, the unit it
+judges by and why that unit is the reader's. 3–4 options on real data, at least one unexpected, each drawn alone and in
+place at real width. Before showing, audit siblings: same parts, form and width; no number repeated; one signature
+visual per page. **Exit:** every block approved and filled into the layout.
 
-### 5.3 Page layout finalization
+### 5.3 Finalization
 
-* The assembled page is judged as a whole at desktop and phone width: proportions, repeated numbers, consistency across
-  repeated items, every state the page can be in. Interactions are built as working interactive boards, not described.
-* Micro-adjustments are drawn as variants of the approved layout; the approved one stays, the rest are deleted.
-* **Exit, the design is finished:** the canvas holds only approved boards: the page layout pair and its approved
-  components. No pending or selected board, no warning, no open question.
+Judge the assembled page at both widths: proportions, repeats, consistency, every state. Build interactions as working
+boards. Micro-adjustments are variants; the rest are deleted. **Exit:** only approved boards, no warnings, no open
+questions.
 
 ## 6. Running a round
 
-* **Self-regulate:** keep your own worklist in the session scratchpad and run the round end to end. No plan file, no
-  sign-off, no "is it ready?" question. Plans are the owner's.
-* **Comments as a batch:** assess a round's comments together, against the page's job, never one by one. A complaint
-  about an element is about its existence or job first and its style last. A liked detail is one ingredient, not the
-  new concept for every block. A comment on one item is applied to every sibling it holds for, in the same round.
-* **Picks and approvals come from the canvas,** or from the owner's own words in chat. Never put a design pick to the
-  owner as a terminal question.
-* **Novelty:** every round carries at least one approach that breaks your habits. Reaching for the form you used last
-  time is the habit.
-* **Show, don't tell:** an idea worth proposing is drawn. Answer a design question with a board, not a paragraph.
-* **Build only what was agreed:** once a block is approved, a tweak is allowed only when it improves the block without
-  changing its idea. A new block, number, unit or view is proposed in chat first and drawn only after the owner agrees.
-* **Look before publishing:** render every changed board at its real width and look at it, then check it against the
-  preferences file. The round's message names the rules it was checked against.
-* **Follow-ups:** when a block is approved, every board that embeds the block it replaces is updated in the same
-  change. A defect that already has a design answer is fixed without asking.
-* **Taste goes home:** a preference the owner confirms goes into the preferences file; a page's decisions go into its
-  decisions record. Neither lives only in the canvas or in memory.
-* **Link it:** every message that shows or changes a canvas carries its link. Never link a canvas the turn did not
-  touch.
+* Keep your worklist in the session scratchpad and run the round end to end; no plan file, no "is it ready?".
+* Assess a round's comments together against the page's job. A complaint is about an element's existence or job before
+  its style. A liked detail is one ingredient. Apply a comment to every sibling it fits.
+* Picks and approvals come from the canvas or the owner's own words, never a terminal question.
+* Every round carries one approach that breaks your habits.
+* Answer design questions with a board, not a paragraph.
+* After approval, only tweaks that keep the idea; a new block, number, unit or view is proposed in chat first.
+* Render every changed board at real width and check it against the preferences; name those rules in the message.
+* An approved block updates every board that embeds its predecessor in the same change.
+* A confirmed preference goes into the preferences file, a page's decisions into its decisions file.
+* Every message that shows or changes a canvas carries its link.
 
 ## 7. Routing
 
-* **Finished:** route to `subpowers-plan` with the approved boards as the plan's design, or to `subpowers-implement` for
-  a change of 1–2 files. The design is built from its own markup, as drawn.
-* **Built:** `subpowers-check` compares the result with the approved boards side by side and judges it on real data
-  against the goal from §1. A gap goes back into a round on the same canvas.
+* **Finished:** `subpowers-plan`, or `subpowers-implement` for 1-2 files; build from the boards' own markup.
+* **Built:** `subpowers-check` compares side by side and on real data against the goal; a gap goes back into a round.
