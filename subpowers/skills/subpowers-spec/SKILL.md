@@ -18,7 +18,7 @@ Settle the "what" and "why" before a file is touched. Leave the "how" (paths, fu
 ## 1. Ground the spec
 
 * **Read the codebase:** the models, schemas and adjacent features that matter, as spans, not whole files.
-* **Read the design:** one named in the contract's `## Design`, linked, or attached is the spec for what it shows.
+* **Read the design:** one named in `docs/subpowers/design/index.md`, linked, or attached is the spec for what it shows.
   Derive criteria from it. Every gap goes under **Additions to the design** and is settled with the user before
   sign-off.
 

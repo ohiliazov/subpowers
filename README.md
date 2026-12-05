@@ -55,7 +55,6 @@ Fill in what applies and delete the rest:
 | `## Guards`                          | Tool calls the PreToolUse hook denies, puts to the user or allows, ahead of the plugin's default guards.         |
 | `## Inspect`                         | Direct read-only state checks, strictly preferred over guessing or clicking through a UI.                       |
 | `## Plans`                           | `dir: none` keeps plan files off disk. Otherwise plans live in `docs/subpowers/plans/`, are found by a grep over their state blocks, read outline-first, and the archive stays closed unless asked. |
-| `## Design`                          | Binding designs and what they cover — read before building, built as drawn, deviations asked first. Also the primitives table, the icons board and the state badges `subpowers-design` draws with, or a `workflow:` file it follows in place of its canvas rounds. |
 | `## Evidence`                        | Extra claim → evidence rows that a standard green suite doesn't cover.                                          |
 | `## Project rules`                   | Checklist items, or `See <file> §<heading>` references to the rules where they already live — applied during Implement's self-review. |
 | `## Reindex / regeneration triggers` | Changes that demand an out-of-band step someone must be told about.                                             |
@@ -76,6 +75,7 @@ Everything the skills write lives under `docs/subpowers/`, defined once in `subp
 | `plans/`       | Specs and plans; finished ones move to `plans/archive/`.               |
 | `suggestions/` | One improvement per file: `open`, `accepted` or `rejected`.            |
 | `decisions/`   | Design taste and each page's decisions record.                         |
+| `design/`      | `index.md` (what the designs cover, primitives, icons, labels) and every page canvas.   |
 | `audits/`      | Review reports from implement's escalation and plan's phase close.     |
 
 Every artifact opens with `kind`, `status`, `pilot` and `updated`. Suggestions come from review: duplication outside a
@@ -83,7 +83,11 @@ diff, findings outside the task, phase-close findings. Nothing in one is acted o
 through spec and the resulting work records it in `from`, a rejected one keeps its reason so it is not raised again.
 
 `pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
-(`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one.
+(`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one. The
+committed `docs/subpowers/settings.md` holds a `plugin:` line with the version the pilot was confirmed with; when a
+newer plugin runs, the hook asks again and one `keep` confirms it. Designs are always local, one HTML file per page
+under `docs/subpowers/design/`, never a published Artifact. Subpowers data lives under `docs/subpowers/`;
+`.claude/subpowers.md` only says how the repo runs.
 
 ## Per-Project Overrides
 
@@ -130,6 +134,14 @@ keep `docs/subpowers/plans/archive` closed to reading unless the user approves (
 excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
 that need judgment belong to the review hook. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
 names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 3.1
+
+* The first prompt after upgrading asks you to confirm the pilot, then writes `docs/subpowers/settings.md`. Design
+  canvases are always local files under `docs/subpowers/design/`; export any hosted canvas there.
+* `## Design` leaves the contract: move its `covers:`, `primitives:`, `icons:`, `labels:` and `workflow:` bullets to
+  `docs/subpowers/design/index.md` (template: `subpowers/templates/design.md`), and any board state or approved
+  version to `docs/subpowers/decisions/`.
 
 ## Upgrading to 3.0
 

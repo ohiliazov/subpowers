@@ -19,10 +19,13 @@ A canvas records decisions. Every board has one state, and a finished canvas hol
 
 ## 1. Ground the round
 
-* **Project workflow:** a `workflow:` file in the contract's `## Design` replaces §2–§6; this section and §7 still
+* **Project workflow:** a `workflow:` file in the design index replaces §2–§6; this section and §7 still
   apply.
-* **Contract:** `## Design` names `source:` (each page's canvas), `primitives:` (the shared components table),
-  `icons:` (the icons board) and `labels:` (badge text per state). Without a contract, find them and confirm once.
+* **Design index:** `docs/subpowers/design/index.md`, from `../../templates/design.md`, names `covers:`,
+  `primitives:` (the shared components table), `icons:` (the icons board) and `labels:` (badge text per state).
+  Without one, find them and confirm once. Everything this skill writes stays under `docs/subpowers/`.
+* **Always local:** each page's canvas is the file `docs/subpowers/design/<page>.html`, drawn, rendered and changed on
+  disk. Never call the Artifact tool or start from a Design type for a canvas.
 * **Decisions:** taste lives in `docs/subpowers/decisions/design-preferences.md` and each page's choices in
   `docs/subpowers/decisions/<page>.md`, both with `subpowers-plan` §2's frontmatter.
 * **Read before drawing:** the preferences in full, the page's decisions, the canvas's boards and every open thread.
@@ -40,8 +43,6 @@ A canvas records decisions. Every board has one state, and a finished canvas hol
 * **A board is a pair:** desktop and phone share one name, state and badge.
 * **Never overwrite:** each iteration is a new numbered board. A new round runs across the previous one's direction.
   Only the approved page layout is edited in place, filled with each component as it is approved.
-* **The repo copy is the source of truth:** export the canvas in the same change that edits it. If a published link
-  breaks, republish from the repo copy.
 
 ## 3. Board lifecycle
 
@@ -101,7 +102,7 @@ questions.
 * Render every changed board at real width and check it against the preferences; name those rules in the message.
 * An approved block updates every board that embeds its predecessor in the same change.
 * A confirmed preference goes into the preferences file, a page's decisions into its decisions file.
-* Every message that shows or changes a canvas carries its link.
+* Every message that shows or changes a canvas carries its path.
 
 ## 7. Routing
 

@@ -165,8 +165,12 @@ def main() -> int:
                     f"{path.relative_to(ROOT)}: cites contract command `{key}`, absent from the template's `## Commands`"
                 )
 
-    check("keys: every contract `key:` a skill cites is a bullet key in the template")
-    template_keys = set(re.findall(r"^- `([a-z][a-z-]*):`", template_text, re.MULTILINE))
+    check("keys: every `key:` a skill cites is a bullet key in a template")
+    template_keys = {
+        key
+        for template in sorted((PLUGIN / "templates").glob("*.md"))
+        for key in re.findall(r"^- `([a-z][a-z-]*):`", template.read_text(), re.MULTILINE)
+    }
     for path, text in sorted(skill_docs.items()):
         for key in sorted(set(re.findall(r"`([a-z][a-z-]*):`", text))):
             if key not in template_keys:

@@ -20,7 +20,7 @@ Turn the spec into a file-by-file plan before code moves. The plan is the source
 * **A spec exists.** Missing or ambiguous acceptance criteria route to `subpowers-spec`.
 * **Scope:** work that collapses to 1-2 files routes to `subpowers-implement`.
 * **Read first:** the real files, interfaces and callers (relevant spans, not whole files), and any design the spec
-  or the contract's `## Design` names. Point at the design; never paraphrase it.
+  or `docs/subpowers/design/index.md` names. Point at the design; never paraphrase it.
 * **Open decisions** are grilled in `subpowers-spec` Step 2 rounds.
 
 ## 2. Artifacts
@@ -34,6 +34,7 @@ cite it.
 | `suggestions/` | one improvement per file, `YYYY-MM-DD-<slug>.md` | `open`, `accepted`, `rejected` |
 | `decisions/` | design preferences and each page's decisions record | `active`, `superseded` |
 | `audits/` | review reports: implement's escalation, plan's phase close | `recorded` |
+| `design/` | `index.md` and local page canvases, one `<page>.html` each | — |
 
 Every artifact opens with this frontmatter; plans add §3's fields.
 

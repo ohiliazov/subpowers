@@ -98,24 +98,6 @@ decisions, audits; see `subpowers-plan` §2). To keep plan files off disk, make
 `dir: none` the one bullet here; plans then stay in the conversation and the
 handoff record is off. Without that bullet plans are written as usual.
 
-## Design
-
-- `workflow:` `<a file holding this project's own design process, followed in place of the canvas rounds>`
-- `source:` `<link or path: a Figma file, a design canvas, mockups under docs/design/>`
-- `covers:` `<which pages, screens or components it defines, and at which widths>`
-- `primitives:` `<the one table (a Markdown or CSV file) listing every approved primitive by its code file>`
-- `icons:` `<the one board holding every approved icon>`
-- `labels:` `<badge text for created, selected and approved boards>`
-
-Designs listed here are binding specs, not inspiration. The skills read the
-relevant part before touching anything it covers, build it as drawn (structure,
-styles, copy, order), and ask before any deviation. Design taste and each page's
-decisions live in `docs/subpowers/decisions/`. `subpowers-design` reads the
-rest when it draws: one canvas per page, the primitives table and the icons board
-looked at first, and every board badged with its state. A `workflow:` file
-replaces those canvas rounds with the project's own process; delete the bullet
-to keep them. Delete this section if the project has no designs.
-
 ## Evidence
 
 Extra claim → evidence rows specific to this project, appended to

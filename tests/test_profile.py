@@ -6,7 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-PROFILE = Path(__file__).resolve().parent.parent / "subpowers" / "hooks" / "profile.py"
+PLUGIN = Path(__file__).resolve().parent.parent / "subpowers"
+PROFILE = PLUGIN / "hooks" / "profile.py"
+VERSION = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
 
 
 def prompt(repo: Path) -> subprocess.CompletedProcess[str]:
@@ -23,27 +25,70 @@ def subpowered(repo: Path) -> None:
     (repo / ".claude" / "subpowers.md").write_text("# Contract\n")
 
 
-def test_missing_profile_asks_for_the_pilot_first(tmp_path: Path) -> None:
+def piloted(repo: Path) -> None:
+    (repo / "docs" / "subpowers").mkdir(parents=True)
+    (repo / "docs" / "subpowers" / "profile.md").write_text("pilot: someone\n")
+
+
+def settled(repo: Path, version: str) -> None:
+    (repo / "docs" / "subpowers" / "settings.md").write_text(f"- `plugin:` `{version}`\n")
+
+
+def context(repo: Path) -> str:
+    return json.loads(prompt(repo).stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_missing_profile_asks_for_the_pilot(tmp_path: Path) -> None:
     subpowered(tmp_path)
 
-    context = json.loads(prompt(tmp_path).stdout)["hookSpecificOutput"]["additionalContext"]
+    asked = context(tmp_path)
 
-    assert "docs/subpowers/profile.md" in context
-    assert "name, handle or email" in context
-    assert ".gitignore" in context
-    assert "unknown (unattended)" in context
+    assert "docs/subpowers/profile.md" in asked
+    assert "name, handle or email" in asked
+    assert ".gitignore" in asked
+    assert "unknown (unattended)" in asked
+    assert "docs/subpowers/settings.md" in asked
+    assert f"- `plugin:` `{VERSION}`" in asked
+    assert "design" not in asked
 
 
-def test_repo_without_subpowers_adds_nothing(tmp_path: Path) -> None:
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+def test_older_recorded_version_reasks_with_current_answers(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    piloted(tmp_path)
+    settled(tmp_path, "0.1.0")
+
+    asked = context(tmp_path)
+
+    assert "someone" in asked
+    assert "keep" in asked
+    assert f"- `plugin:` `{VERSION}`" in asked
+
+
+def test_missing_settings_reasks(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    piloted(tmp_path)
+
+    assert "someone" in context(tmp_path)
+
+
+def test_current_version_adds_nothing(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    piloted(tmp_path)
+    settled(tmp_path, VERSION)
 
     assert prompt(tmp_path).stdout == ""
 
 
-def test_existing_profile_adds_nothing(tmp_path: Path) -> None:
+def test_newer_recorded_version_adds_nothing(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    piloted(tmp_path)
+    settled(tmp_path, "999.0.0")
+
+    assert prompt(tmp_path).stdout == ""
+
+
+def test_repo_without_subpowers_adds_nothing(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    (tmp_path / "docs" / "subpowers").mkdir(parents=True)
-    (tmp_path / "docs" / "subpowers" / "profile.md").write_text("pilot: someone\n")
 
     assert prompt(tmp_path).stdout == ""
 
