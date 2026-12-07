@@ -12,7 +12,7 @@ description: >
 # Plan
 
 <directives>
-Turn the spec into a file-by-file plan before code moves. The plan is the source of truth and the handoff a session without context resumes from.
+Turn the spec into a file-by-file plan before code moves. The plan is the source of truth and the handoff a session without context resumes from. Production grade only (`subpowers-spec` Step 2): no task plans a shortcut.
 </directives>
 
 ## 1. Preconditions

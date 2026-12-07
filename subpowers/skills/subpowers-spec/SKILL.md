@@ -39,7 +39,13 @@ report, or a clear change with a settled purpose is not one.
 6. **Tree on disk:** keep settled answers and the open frontier in a session scratchpad file; update it after every
    answer. Nothing reaches the repository before sign-off.
 7. **Unattended:** take each recommendation, mark it `assumed (unattended)`, and list it under **Assumed**.
-8. **Stop** when the frontier is empty. The chosen approach's goal is the yardstick for the result.
+8. **Production grade only:** every approach, alternative and fix is one that would ship to production. A shortcut
+   is a stub, a fake outside tests, a hardcoded value standing in for real data, a deferred TODO, skipped error
+   handling or edge cases, a disabled or skipped test, lint or type check, a workaround over the root cause, or
+   temporary scaffolding left in. Never offer one and never build one unless the user's own message names it and asks
+   for it; a "yes", a picked option or button, or any short reply to your question never counts. When something
+   blocks the production-grade way, stop and ask.
+9. **Stop** when the frontier is empty. The chosen approach's goal is the yardstick for the result.
 
 ```markdown
 ❓ **Q1** - **<title>**: <body, including the choices>

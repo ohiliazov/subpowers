@@ -21,12 +21,17 @@ Install at **user scope** to get the skills in every project.
 | Skill                 | The Rule                                                   | Invoke when...                                                           |
 |:----------------------|:-----------------------------------------------------------|:-------------------------------------------------------------------------|
 | `subpowers-explore`   | Read-only. No writes, no code changes.                     | You need to know "how X works" without triggering code changes or plans. |
-| `subpowers-spec`      | Grill every new idea; lock the *what* and *why* first.     | A message brings a new idea, or "done" is still fuzzy.                   |
+| `subpowers-spec`      | Grill new ideas; production grade only; lock the *what*.   | A message brings a new idea, or "done" is still fuzzy.                   |
 | `subpowers-design`    | Page first; every board badged; finish with approved only. | A page or component needs drawing, or a canvas has comments to answer.    |
 | `subpowers-plan`      | Scope and sequence multi-file work in writing before code. | The change spans several files or systems.                               |
 | `subpowers-implement` | Red → green → refactor, then review.                       | 1–2 files, purpose already clear.                                        |
 | `subpowers-debug`     | Expose the root cause before changing code. 3-strike limit. | A test fails or behavior is wrong and you don't know why.                |
 | `subpowers-check`     | Run the command, read the output, *then* make the claim.   | Before saying "done" — and automatically after a plan's last task.       |
+
+Every skill builds production-grade solutions only. Shortcuts (stubs, fakes outside tests, hardcoded stand-ins,
+deferred TODOs, skipped error handling, disabled checks, workarounds over the root cause, leftover scaffolding) are
+never offered or built unless your own message names one and asks for it; a "yes" to the agent's question never
+counts. The rule is defined once, in `subpowers-spec` Step 2.
 
 They cross-reference each other deliberately to prevent AI scope-creep. The plan state-block schema lives only in
 `subpowers-plan`; the evidence bar lives only in `subpowers-check`; a project's own conventions live only in that

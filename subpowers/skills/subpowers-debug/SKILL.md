@@ -9,7 +9,7 @@ description: >
 # Debug
 
 <directives>
-No guessed fixes. Find the root cause, then change exactly one thing.
+No guessed fixes. Find the root cause, then change exactly one thing. Production grade only (`subpowers-spec` Step 2): no workaround stands in for the root-cause fix.
 </directives>
 
 ## 1. Investigation

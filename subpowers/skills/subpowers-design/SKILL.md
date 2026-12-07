@@ -14,7 +14,7 @@ description: >
 # Design
 
 <directives>
-A canvas records decisions. Every board has one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Reuse primitives and icons first; announce any missing one.
+A canvas records decisions. Every board has one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Reuse primitives and icons first; announce any missing one. Production grade only (`subpowers-spec` Step 2): every board shows what would ship.
 </directives>
 
 ## 1. Ground the round

@@ -11,7 +11,7 @@ description: >
 # Implement
 
 <directives>
-Small, localized changes only. No architecture here.
+Small, localized changes only. No architecture here. Production grade only (`subpowers-spec` Step 2).
 </directives>
 
 ## 1. Scope check
@@ -30,7 +30,7 @@ Match the project's test framework and fixtures.
 
 * **RED:** the smallest test for the new behavior. Run `test-one` with `subpowers-check` §2's bounded output; it fails
   for the right reason.
-* **GREEN:** the minimum code to pass; neighbors stay green.
+* **GREEN:** the least production-grade code that passes; neighbors stay green.
 * **REFACTOR:** clean names, remove duplication, stay green.
 * **Known-red:** with `suite_expected: red`, keep only your slice green; the full suite is green before the phase
   closes.
@@ -42,6 +42,8 @@ Match the project's test framework and fixtures.
 * **Duplication:** search the codebase, not just the diff. Inside the diff, remove it. Reaching outside the diff, file
   a suggestion (`subpowers-plan` §2) with the locations, what they share and the proposed extraction. Do not fix it
   unasked.
+* **Production grade:** no shortcut (`subpowers-spec` Step 2) in the diff; one met in code you touch is replaced.
+  Outside the diff, file a suggestion with its location and the production-grade replacement. Do not fix it unasked.
 * **Design fidelity:** compare the rendered result with the design side by side; every difference is fixed or
   approved.
 * **Consistency:** apply the contract's `## Project rules`, reading every section it references in full. An adjacent,
