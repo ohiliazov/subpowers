@@ -12,7 +12,7 @@ description: >
 # Plan
 
 <directives>
-Turn the spec into a file-by-file plan before code moves. The plan is the source of truth and the handoff a session without context resumes from. Production grade only (`subpowers-spec` Step 2): no task plans a shortcut.
+Turn the spec into a file-by-file plan before code moves. The plan is the source of truth and the handoff a session without context resumes from. Production grade only (`subpowers-spec` Step 2): no task plans a shortcut. Written decisions first (`subpowers-spec` Step 2): no task departs from one.
 </directives>
 
 ## 1. Preconditions
@@ -21,6 +21,7 @@ Turn the spec into a file-by-file plan before code moves. The plan is the source
 * **Scope:** work that collapses to 1-2 files routes to `subpowers-implement`.
 * **Read first:** the real files, interfaces and callers (relevant spans, not whole files), and any design the spec
   or `docs/subpowers/design/index.md` names. Point at the design; never paraphrase it.
+* **Written decisions** the spec touches are read in full; a task never departs from one (`subpowers-spec` Step 2).
 * **Open decisions** are grilled in `subpowers-spec` Step 2 rounds.
 
 ## 2. Artifacts

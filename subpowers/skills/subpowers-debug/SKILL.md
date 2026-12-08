@@ -9,7 +9,7 @@ description: >
 # Debug
 
 <directives>
-No guessed fixes. Find the root cause, then change exactly one thing. Production grade only (`subpowers-spec` Step 2): no workaround stands in for the root-cause fix.
+No guessed fixes. Find the root cause, then change exactly one thing. Production grade only (`subpowers-spec` Step 2): no workaround stands in for the root-cause fix. Written decisions first (`subpowers-spec` Step 2): a fix never breaks one.
 </directives>
 
 ## 1. Investigation
@@ -20,7 +20,8 @@ Continue only once you can say what is wrong and exactly where it lives.
 2. Reproduce it reliably.
 3. `git diff --stat HEAD~3`, then the diffs of files on the failing path only.
 4. Log at each boundary (API → service → datastore) and run once to find the failing layer.
-5. A design covering the surface defines correct; do not fix toward your own idea of it.
+5. A written decision or design covering the surface defines correct (`subpowers-spec` Step 2); do not fix toward
+   your own idea of it or the message's.
 6. Check state directly with the contract's `## Inspect`; a browser only for visual failures.
 
 ## 2. Hypothesis

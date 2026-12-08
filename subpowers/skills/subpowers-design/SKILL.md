@@ -14,7 +14,7 @@ description: >
 # Design
 
 <directives>
-A canvas records decisions. Every board has one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Reuse primitives and icons first; announce any missing one. Production grade only (`subpowers-spec` Step 2): every board shows what would ship.
+A canvas records decisions. Every board has one state, and a finished canvas holds only approved boards. Design the page, never a component alone. Reuse primitives and icons first; announce any missing one. Production grade only (`subpowers-spec` Step 2): every board shows what would ship. Written decisions first (`subpowers-spec` Step 2): every option is checked against them before the owner sees it.
 </directives>
 
 ## 1. Ground the round
@@ -29,6 +29,9 @@ A canvas records decisions. Every board has one state, and a finished canvas hol
 * **Decisions:** taste lives in `docs/subpowers/decisions/design-preferences.md` and each page's choices in
   `docs/subpowers/decisions/<page>.md`, both with `subpowers-plan` §2's frontmatter.
 * **Read before drawing:** the preferences in full, the page's decisions, the canvas's boards and every open thread.
+* **Check before showing:** every option against every written decision it touches (`subpowers-spec` Step 2), the
+  preferences first, rule by rule, at real width. A breach goes back into the round, never to the owner. Name the
+  rules checked in the message.
 * **User first:** write who opens the page, what they want to learn and in what order; every block answers one item.
   The backend's data shape is never the starting point.
 * **Grill** with `subpowers-spec` Step 2 unless a signed-off spec covers it. Its goal is the yardstick.
@@ -99,7 +102,7 @@ questions.
 * Every round carries one approach that breaks your habits.
 * Answer design questions with a board, not a paragraph.
 * After approval, only tweaks that keep the idea; a new block, number, unit or view is proposed in chat first.
-* Render every changed board at real width and check it against the preferences; name those rules in the message.
+* Render every changed board at real width for §1's check before showing.
 * An approved block updates every board that embeds its predecessor in the same change.
 * A confirmed preference goes into the preferences file, a page's decisions into its decisions file.
 * Every message that shows or changes a canvas carries its path.

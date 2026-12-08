@@ -10,7 +10,7 @@ description: >
 # Explore
 
 <directives>
-Report what the code does today. Change nothing.
+Report what the code does today. Change nothing. Written decisions first (`subpowers-spec` Step 2): where one covers the question, report it beside the code.
 </directives>
 
 ## 1. Read-only

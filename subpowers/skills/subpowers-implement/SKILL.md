@@ -11,7 +11,7 @@ description: >
 # Implement
 
 <directives>
-Small, localized changes only. No architecture here. Production grade only (`subpowers-spec` Step 2).
+Small, localized changes only. No architecture here. Production grade only and written decisions first (`subpowers-spec` Step 2).
 </directives>
 
 ## 1. Scope check
@@ -37,6 +37,8 @@ Match the project's test framework and fixtures.
 
 ## 3. Self-review
 
+* **Decisions:** the result against every written decision it touches, rule by rule (`subpowers-spec` Step 2); the
+  message never stands in for them.
 * **Correctness:** edge cases (null, zero, negative, overflow), awaited async, no injection.
 * **Simplicity:** one job per function, no dead code, no abstraction used in fewer than 2 places.
 * **Duplication:** search the codebase, not just the diff. Inside the diff, remove it. Reaching outside the diff, file

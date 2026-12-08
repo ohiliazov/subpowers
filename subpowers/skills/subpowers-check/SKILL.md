@@ -10,7 +10,7 @@ description: >
 # Check
 
 <directives>
-Run the command, read the output, then make the claim. "Should work" is not verification.
+Run the command, read the output, then make the claim. "Should work" is not verification. Written decisions first (`subpowers-spec` Step 2): a result that breaks one is not done.
 </directives>
 
 ## 1. Project contract
@@ -43,6 +43,7 @@ The full suite, never a partial run.
 | "Ready for review" | Tests, typechecks, linters and builds all pass.                                   |
 | "Plan complete"    | Same as above; ticked boxes are not evidence.                                     |
 | "Meets the goal"   | Built result on real data reassessed against the spec's Goal; the user approves. |
+| "Follows decisions" | Every written decision the change touches, checked rule by rule against the built result. |
 
 ## 4. Evidence in the plan
 

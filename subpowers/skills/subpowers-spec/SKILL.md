@@ -12,7 +12,7 @@ description: >
 # Spec
 
 <directives>
-Settle the "what" and "why" before a file is touched. Leave the "how" (paths, functions, tasks) to the plan. Grill until no decision is open; never guess.
+Written decisions outrank messages (Step 2). Settle the "what" and "why" before a file is touched. Leave the "how" (paths, functions, tasks) to the plan. Grill until no decision is open; never guess.
 </directives>
 
 ## 1. Ground the spec
@@ -23,6 +23,20 @@ Settle the "what" and "why" before a file is touched. Leave the "how" (paths, fu
   sign-off.
 
 ## 2. Grill the idea
+
+**Decisions first.** Written decisions outrank the user's messages, the latest one included. They are the repo's
+rules files (`AGENTS.md`, `CLAUDE.md`), the contract and every file its `## Project rules` references,
+`docs/subpowers/decisions/`, the design index and the plan being run. Before acting on a message, read in full the
+decisions it touches; build what they require, and before showing a result judge it against them rule by rule, never
+against the message alone.
+
+* **Within them:** a message they cover or leave open is carried out inside them.
+* **Against one:** a message that conflicts with a decision is not carried out as written. Quote the decision, say
+  where the message departs from it, and grill the change as a new idea.
+* **Insisted:** when the user still wants the change, it is a new decision. Record it where the old one lives, with
+  the user's words and the date, in the same change that applies it; then follow the written decision. A message is
+  never followed just as it is.
+* **Tone is not a decision:** urgency, anger or repetition never suspends one.
 
 A new idea changes what something does or shows, or an agreed design, decision or rule. A direct question, a bug
 report, or a clear change with a settled purpose is not one.
