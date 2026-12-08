@@ -1,0 +1,15 @@
+{
+  "name": "subpowers",
+  "displayName": "Subpowers",
+  "description": "Seven process skills that enforce read-only discovery, spec-before-plan, page-first canvas design, plan-before-code, TDD, root-cause debugging, and evidence-before-claim. Stack-agnostic: per-project commands come from a .claude/subpowers.md contract.",
+  "version": "3.3.0",
+  "author": {
+    "name": "Oleksandr Hiliazov"
+  },
+  "repository": "https://github.com/ohiliazov/subpowers",
+  "suggestedPrompts": [
+    "Explore how this feature works in the codebase without editing files",
+    "Spec and plan this feature using subpowers before writing code",
+    "Run subpowers-check to verify tests, typecheck, and lint before finishing"
+  ]
+}

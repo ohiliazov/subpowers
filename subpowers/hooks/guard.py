@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from common import contract, repo_root, section
+from common import contract, is_agy, is_review_child, repo_root, section
 
 RULE = re.compile(r"^\s*[-*]\s+(deny|ask|allow)\s+`([^`]+)`\s+`([^`]+)`\s+(?:—|--?)\s+(.+?)\s*$")
 PLACEHOLDER = re.compile(r"<[^>]*>")
@@ -19,6 +19,14 @@ DEFAULTS = Path(__file__).resolve().parent / "guards.md"
 OPT_OUT = re.compile(r"^\s*[-*]\s+`?dir:`?\s*`?none`?\s*$", re.MULTILINE)
 ARCHIVE = r"docs/subpowers/plans/archive"
 WATCHED = ("Bash", "Read", "Grep", "Glob")
+AGY_WATCHED = ("run_command", "read_file", "view_file", "grep_search", "find_by_name")
+TOOL_ALIASES: dict[str, tuple[str, ...]] = {
+    "run_command": ("run_command", "Bash"),
+    "read_file": ("read_file", "Read"),
+    "view_file": ("view_file", "Read"),
+    "grep_search": ("grep_search", "Grep"),
+    "find_by_name": ("find_by_name", "Glob"),
+}
 
 
 class Guard(NamedTuple):
@@ -51,18 +59,20 @@ def strays(text: str) -> list[str]:
     return [line.strip()[2:] for line in lines if BULLET.match(line) and not RULE.match(line)]
 
 
-def unreachable(text: str) -> list[str]:
+def unreachable(text: str, agy: bool = False) -> list[str]:
+    watched = (*WATCHED, *AGY_WATCHED) if agy else WATCHED
     return [
         f"{guard.decision} `{guard.tool}`"
         for guard in parse(section(text, "Guards") or "")
-        if not any(re.fullmatch(guard.tool, tool) for tool in WATCHED)
+        if not any(re.fullmatch(guard.tool, tool) for tool in watched)
     ]
 
 
 def matching(rules: list[Guard], tool: str, inputs: dict) -> Guard | None:
     flat = json.dumps(inputs, ensure_ascii=False)
+    names = TOOL_ALIASES.get(tool, (tool,))
     for guard in rules:
-        if re.fullmatch(guard.tool, tool) and re.search(guard.pattern, flat):
+        if any(re.fullmatch(guard.tool, name) for name in names) and re.search(guard.pattern, flat):
             return guard
     return None
 
@@ -87,8 +97,8 @@ def remember(session: str, guard: Guard) -> None:
     path.write_text(json.dumps(sorted(approved(session) | {guard.pattern})))
 
 
-def stray_warning(session: str, text: str) -> str | None:
-    found, unseen = strays(text), unreachable(text)
+def stray_warning(session: str, text: str, agy: bool = False) -> str | None:
+    found, unseen = strays(text), unreachable(text, agy=agy)
     marker = state(session, ".warned")
     if not (found or unseen) or not session or marker.exists():
         return None
@@ -105,9 +115,10 @@ def stray_warning(session: str, text: str) -> str | None:
             "file listed under ## Review."
         )
     if unseen:
+        watched_desc = "|".join((*WATCHED, *AGY_WATCHED)) if agy else "|".join(WATCHED)
         parts.append(
             f"has guards on tools the hook never sees, so they guard nothing: {'; '.join(unseen)}. The hook runs "
-            f"only for {'|'.join(WATCHED)}."
+            f"only for {watched_desc}."
         )
     return " ".join(parts)
 
@@ -128,20 +139,61 @@ def decide(guard: Guard | None, session: str) -> dict | None:
     }
 
 
+def extract(payload: dict, agy: bool) -> tuple[str, dict, str, str]:
+    if agy:
+        call = payload.get("toolCall") or {}
+        return (
+            call.get("name", ""),
+            call.get("args") or {},
+            payload.get("conversationId") or "",
+            payload.get("hookEventName") or "",
+        )
+    return (
+        payload.get("tool_name", ""),
+        payload.get("tool_input") or {},
+        payload.get("session_id") or "",
+        payload.get("hook_event_name") or "",
+    )
+
+
 def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
+    agy = is_agy(payload)
+    event = (payload.get("hookEventName") if agy else payload.get("hook_event_name")) or ""
+    if is_review_child():
+        if agy:
+            print("{}" if event == "PostToolUse" else json.dumps({"decision": "allow"}))
+        return 0
     root = repo_root(payload)
     if root is None:
+        if agy:
+            print("{}" if event == "PostToolUse" else json.dumps({"decision": "allow"}))
         return 0
     text = contract(root)
-    guard = matching(guards(text), payload.get("tool_name", ""), payload.get("tool_input") or {})
-    session = payload.get("session_id") or ""
-    if payload.get("hook_event_name") == "PostToolUse":
+    tool, inputs, session, _ = extract(payload, agy)
+    guard = matching(guards(text), tool, inputs)
+    if event == "PostToolUse":
         if guard is not None and guard.decision == "ask" and session:
             remember(session, guard)
+        if agy:
+            print("{}")
+        return 0
+    decision = decide(guard, session)
+    if agy:
+        if decision:
+            print(
+                json.dumps(
+                    {
+                        "decision": decision["permissionDecision"],
+                        "reason": decision["permissionDecisionReason"],
+                    }
+                )
+            )
+        else:
+            print(json.dumps({"decision": "allow"}))
         return 0
     output = {}
-    if decision := decide(guard, session):
+    if decision:
         output["hookSpecificOutput"] = decision
     if warning := stray_warning(session, text):
         output["systemMessage"] = warning

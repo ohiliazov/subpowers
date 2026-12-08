@@ -5,18 +5,49 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from common import contract, fingerprint, read_state, repo_root, section, write_state
+from common import (
+    CHILD_ENV,
+    contract,
+    fingerprint,
+    is_agy,
+    is_review_child,
+    read_state,
+    repo_root,
+    section,
+    write_state,
+)
 
 TURN_LIMIT = 40_000
 TOOL_LIMIT = 4_000
 TIMEOUT = 240
 DEFAULT_MODEL = "sonnet"
 SEEN = "review-seen"
-CHILD = "SUBPOWERS_REVIEW_CHILD"
+REVIEW_SCHEMA = json.dumps(
+    {
+        "type": "object",
+        "properties": {
+            "ok": {"type": "boolean"},
+            "violations": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "rule": {"type": "string"},
+                        "where": {"type": "string"},
+                        "why": {"type": "string"},
+                    },
+                    "required": ["rule", "where", "why"],
+                },
+            },
+        },
+        "required": ["ok", "violations"],
+    }
+)
 INSTRUCTIONS = """You are a strict reviewer. Judge ONLY the assistant's last turn below against the rules below.
 A violation is something the turn says or writes that a rule forbids, or something a rule requires that the turn
 skipped. Check the logic of what was written too: a plan must read as a plan and an actual timeline as what happened,
@@ -32,24 +63,30 @@ def items(root: Path) -> list[str] | None:
     return [item.strip() for item in re.findall(r"^\s*[-*]\s+`([^`]+)`", found, re.MULTILINE)]
 
 
-def settings(entries: list[str]) -> tuple[list[str], str]:
-    files, model = [], DEFAULT_MODEL
+def settings(entries: list[str]) -> tuple[list[str], str | None]:
+    files, model = [], None
     for item in entries:
         if item.startswith("model:"):
-            model = item.split(":", 1)[1].strip() or DEFAULT_MODEL
+            model = item.split(":", 1)[1].strip() or None
         elif not re.fullmatch(r"<[^>]*>", item):
             files.append(item)
     return files, model
 
 
-def rule_files(root: Path, listed: list[str]) -> list[Path]:
+def rule_files(root: Path, listed: list[str], agy: bool = False) -> list[Path]:
     home = Path(os.environ.get("HOME", str(Path.home())))
     found = [Path(item).expanduser() if item.startswith("~") else root / item for item in listed]
+    names = ("CLAUDE.md", "AGENTS.md", "GEMINI.md") if agy else ("CLAUDE.md",)
     parent = root.parent
     while parent != home and parent != parent.parent:
-        found.append(parent / "CLAUDE.md")
+        for name in names:
+            found.append(parent / name)
         parent = parent.parent
-    found += [home / "CLAUDE.md", home / ".claude" / "CLAUDE.md"]
+    for name in names:
+        found.append(home / name)
+    found.append(home / ".claude" / "CLAUDE.md")
+    if agy:
+        found += [home / ".gemini" / "GEMINI.md", home / ".gemini" / "config" / "AGENTS.md"]
     unique: dict[Path, Path] = {}
     for path in found:
         if path.is_file():
@@ -79,6 +116,18 @@ def render(block: dict) -> str | None:
     return None
 
 
+def render_agy_entry(entry: dict) -> list[str]:
+    parts = []
+    text = entry.get("response") or entry.get("modified_response") or entry.get("content") or entry.get("text")
+    if isinstance(text, str) and text.strip():
+        parts.append(f"[assistant message]\n{text}")
+    for call in entry.get("tool_calls") or []:
+        if isinstance(call, dict):
+            inputs = json.dumps(call.get("args", {}), ensure_ascii=False)[:TOOL_LIMIT]
+            parts.append(f"[tool {call.get('name')}]\n{inputs}")
+    return parts
+
+
 def last_turn(transcript: Path) -> str:
     entries = []
     for line in transcript.read_text(errors="replace").splitlines():
@@ -86,6 +135,15 @@ def last_turn(transcript: Path) -> str:
             entries.append(json.loads(line))
         except json.JSONDecodeError:
             continue
+    if any(entry.get("type") in ("USER_INPUT", "PLANNER_RESPONSE") for entry in entries):
+        start = max((i for i, entry in enumerate(entries) if entry.get("type") == "USER_INPUT"), default=-1)
+        parts = [
+            rendered
+            for entry in entries[start + 1 :]
+            if entry.get("type") == "PLANNER_RESPONSE"
+            for rendered in render_agy_entry(entry)
+        ]
+        return "\n\n".join(parts)[-TURN_LIMIT:]
     start = max((i for i, entry in enumerate(entries) if real_user(entry)), default=-1)
     parts = [
         rendered
@@ -97,15 +155,31 @@ def last_turn(transcript: Path) -> str:
     return "\n\n".join(parts)[-TURN_LIMIT:]
 
 
-def judge_command(model: str) -> list[str]:
+def judge_command(model: str | None, agy: bool = False) -> list[str]:
     override = os.environ.get("SUBPOWERS_REVIEW_JUDGE")
     if override:
         return shlex.split(override)
+    use_agy = agy or (shutil.which("claude") is None and shutil.which("agy") is not None)
+    if use_agy:
+        cmd = [
+            "agy",
+            "-p",
+            "--output-format",
+            "json",
+            "--disable-slash-commands",
+            "--mode",
+            "plan",
+            "--json-schema",
+            REVIEW_SCHEMA,
+        ]
+        if model:
+            cmd += ["--model", model]
+        return cmd
     return [
         "claude",
         "-p",
         "--model",
-        model,
+        model or DEFAULT_MODEL,
         "--tools",
         "",
         "--no-session-persistence",
@@ -118,7 +192,7 @@ def judge_command(model: str) -> list[str]:
 
 def verdict(raw: str) -> dict:
     outer = json.loads(raw)
-    inner = outer.get("structured_output") or outer.get("result", outer)
+    inner = outer.get("structured_output") or outer.get("result") or outer.get("response") or outer.get("text") or outer
     if isinstance(inner, str):
         match = re.search(r"\{.*\}", inner, re.DOTALL)
         inner = json.loads(match.group(0)) if match else {}
@@ -134,51 +208,67 @@ def report(violations: list[dict]) -> str:
     return "\n".join([head, *lines])
 
 
+def allow(agy: bool, warning: str | None = None) -> int:
+    if warning:
+        print(warning, file=sys.stderr)
+    if agy:
+        print(json.dumps({"decision": "allow"}))
+    return 0
+
+
+def block(agy: bool, message: str) -> int:
+    if agy:
+        print(json.dumps({"decision": "continue", "reason": message}))
+        return 0
+    print(message, file=sys.stderr)
+    return 2
+
+
 def main() -> int:
-    if os.environ.get(CHILD):
-        return 0
     payload = json.loads(sys.stdin.read() or "{}")
-    if payload.get("stop_hook_active"):
-        return 0
+    agy = is_agy(payload)
+    if is_review_child():
+        return allow(agy)
+    active = bool(payload.get("continuationActive") if agy else payload.get("stop_hook_active"))
+    if active:
+        return allow(agy)
     root = repo_root(payload)
     listed_items = items(root) if root else None
     if listed_items is None:
-        return 0
+        return allow(agy)
     try:
         tree = fingerprint(root)
     except subprocess.CalledProcessError:
         tree = ""
     if tree and tree == read_state(root, SEEN):
-        return 0
-    transcript = Path(payload.get("transcript_path") or "")
+        return allow(agy)
+    transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
     turn = last_turn(transcript) if transcript.is_file() else ""
     if not turn.strip():
-        return 0
+        return allow(agy)
     listed, model = settings(listed_items)
-    rules = "\n\n".join(f"### {path}\n{path.read_text(errors='replace')}" for path in rule_files(root, listed))
+    rules = "\n\n".join(f"### {path}\n{path.read_text(errors='replace')}" for path in rule_files(root, listed, agy=agy))
     prompt = f"{INSTRUCTIONS}\n\n## Rules\n\n{rules}\n\n## The assistant's last turn\n\n{turn}\n"
     try:
         result = subprocess.run(
-            judge_command(model),
+            judge_command(model, agy=agy),
             check=True,
             input=prompt,
             capture_output=True,
             text=True,
             timeout=TIMEOUT,
             cwd=root,
-            env={**os.environ, CHILD: "1"},
+            env={**os.environ, CHILD_ENV: "1"},
         )
         decided = verdict(result.stdout)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError) as exc:
-        print(f"subpowers review not run: {type(exc).__name__}", file=sys.stderr)
-        return 0
+        return allow(agy, f"subpowers review not run: {type(exc).__name__}")
     if tree:
         write_state(root, SEEN, tree)
     violations = [v for v in decided.get("violations") or [] if isinstance(v, dict)]
     if not violations:
-        return 0
-    print(report(violations), file=sys.stderr)
-    return 2
+        return allow(agy)
+    return block(agy, report(violations))
 
 
 if __name__ == "__main__":

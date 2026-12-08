@@ -57,8 +57,9 @@ def main() -> int:
     check("manifests: JSON valid, required keys, sources exist")
     mp_path = ROOT / ".claude-plugin" / "marketplace.json"
     pl_path = PLUGIN / ".claude-plugin" / "plugin.json"
-    mp = pl = None
-    for path in (mp_path, pl_path):
+    agy_pl_path = PLUGIN / "plugin.json"
+    mp = pl = agy_pl = None
+    for path in (mp_path, pl_path, agy_pl_path):
         if not path.exists():
             fail(f"{path.relative_to(ROOT)}: missing")
             continue
@@ -69,8 +70,10 @@ def main() -> int:
             continue
         if path == mp_path:
             mp = data
-        else:
+        elif path == pl_path:
             pl = data
+        else:
+            agy_pl = data
     if mp is not None:
         for key in ("name", "description", "plugins"):
             if key not in mp:
@@ -81,10 +84,11 @@ def main() -> int:
                 fail(f"marketplace.json: plugin {entry.get('name')!r} has no source")
             elif not (ROOT / src).is_dir():
                 fail(f"marketplace.json: source {src!r} is not a directory")
-    if pl is not None:
-        for key in ("name", "description", "version"):
-            if key not in pl:
-                fail(f"plugin.json: missing required key {key!r}")
+    for label, manifest in (("plugin.json", pl), ("subpowers/plugin.json", agy_pl)):
+        if manifest is not None:
+            for key in ("name", "description", "version"):
+                if key not in manifest:
+                    fail(f"{label}: missing required key {key!r}")
 
     check("hooks: hooks.json valid, every command's script exists")
     hooks_path = PLUGIN / "hooks" / "hooks.json"
@@ -100,13 +104,39 @@ def main() -> int:
                     for script in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\s\"']+)", hook.get("command", "")):
                         if not (PLUGIN / script).is_file():
                             fail(f"{hooks_path.relative_to(ROOT)}: {event} runs missing {script!r}")
+    agy_hooks_path = PLUGIN / "hooks.json"
+    if not agy_hooks_path.exists():
+        fail(f"{agy_hooks_path.relative_to(ROOT)}: missing")
+    else:
+        try:
+            agy_hooks = json.loads(agy_hooks_path.read_text())
+        except json.JSONDecodeError as exc:
+            fail(f"{agy_hooks_path.relative_to(ROOT)}: invalid JSON — {exc}")
+            agy_hooks = {}
+        for name, spec in agy_hooks.items():
+            if not isinstance(spec, dict):
+                continue
+            for event, entries in spec.items():
+                if event == "enabled" or not isinstance(entries, list):
+                    continue
+                for entry in entries:
+                    handlers = entry.get("hooks", []) if isinstance(entry, dict) and "hooks" in entry else [entry]
+                    for hook in handlers:
+                        cmd = hook.get("command", "") if isinstance(hook, dict) else ""
+                        for script in re.findall(r"\./([^\s\"']+)", cmd):
+                            if not (PLUGIN / script).is_file():
+                                fail(f"{agy_hooks_path.relative_to(ROOT)}: {name}.{event} runs missing {script!r}")
 
     check("version: VERSION file agrees with plugin.json")
     vfile = ROOT / "VERSION"
     if not vfile.exists():
         fail("VERSION: missing")
-    elif pl is not None and vfile.read_text().strip() != pl.get("version"):
-        fail(f"VERSION ({vfile.read_text().strip()!r}) != plugin.json version ({pl.get('version')!r})")
+    else:
+        ver = vfile.read_text().strip()
+        if pl is not None and ver != pl.get("version"):
+            fail(f"VERSION ({ver!r}) != .claude-plugin/plugin.json version ({pl.get('version')!r})")
+        if agy_pl is not None and ver != agy_pl.get("version"):
+            fail(f"VERSION ({ver!r}) != plugin.json version ({agy_pl.get('version')!r})")
 
     check("skills: frontmatter present, name matches directory, description non-empty")
     for path, text in sorted(skill_docs.items()):
