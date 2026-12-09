@@ -97,7 +97,9 @@ through spec and the resulting work records it in `from`, a rejected one keeps i
 `pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
 (`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one. The
 same file holds a `plugin:` line with the version the pilot was confirmed with; when a newer plugin runs, the hook
-asks again and one `keep` confirms it. Designs are always local, one HTML file per page
+asks again and one `keep` confirms it. Every prompt, in any folder, also carries the reply shape from
+`hooks/reply.md`: first line to act on, a state line, and a last `Next:` line whose action the user can take at once —
+a single-line `bash` block with every argument filled in for a step they run, a full URL for a page. Designs are always local, one HTML file per page
 under `docs/subpowers/design/`, never a published Artifact. Subpowers data lives under `docs/subpowers/`;
 `.claude/subpowers.md` only says how the repo runs.
 
@@ -122,12 +124,13 @@ project hook: enable the plugin only in repos whose contract you trust.
 ## The Review Hook
 
 Gates check what tools can check; `hooks/review.py` checks the rest. When a turn ends in a repo whose contract has a
-`## Review` section and the working tree changed since the last review, the hook sends the turn (assistant messages and tool inputs since the last user message, capped at
+`## Review` section and the turn or the working tree changed since the last review, the hook sends the turn (assistant messages and tool inputs since the last user message, capped at
 40,000 characters) and the rule files to a separate `claude -p` judge with no tools, no hooks and no saved session. The
 rule files are the section's backticked paths plus every `CLAUDE.md` from the repo's parent up to `~` and
-`~/.claude/CLAUDE.md`. A `model: <name>` bullet picks the judge's model (default `sonnet`). A violation blocks the turn
+`~/.claude/CLAUDE.md`, and the plugin's `hooks/reply.md`. A `model: <name>` bullet picks the judge's model (default `sonnet`). A violation blocks the turn
 with each rule, where it broke and why, and asks for the correction only, since the answer is already on screen; the
-next stop is allowed, so a disputed verdict never loops. A turn that changed no files is not reviewed. A judge that
+next stop is allowed, so a disputed verdict never loops. A turn that only talks is reviewed too; the same turn on the
+same tree is reviewed once. A judge that
 fails or times out (240 s) lets the turn end with a `review not run` warning. No contract, or no `## Review`, and the
 hook does nothing. Each review is one model call and counts against your usage.
 
@@ -146,6 +149,11 @@ keep `docs/subpowers/plans/archive` closed to reading unless the user approves (
 excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
 that need judgment belong to the review hook. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
 names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 3.5
+
+* The reply shape moves into the plugin (`hooks/reply.md`), added to every prompt and judged by the review hook. Delete
+  a copy of it from your own `CLAUDE.md` so the two never drift.
 
 ## Upgrading to 3.1
 

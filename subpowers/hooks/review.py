@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,7 @@ TOOL_LIMIT = 4_000
 TIMEOUT = 240
 DEFAULT_MODEL = "sonnet"
 SEEN = "review-seen"
+REPLY = Path(__file__).resolve().parent / "reply.md"
 REVIEW_SCHEMA = json.dumps(
     {
         "type": "object",
@@ -85,6 +87,7 @@ def rule_files(root: Path, listed: list[str], agy: bool = False) -> list[Path]:
     for name in names:
         found.append(home / name)
     found.append(home / ".claude" / "CLAUDE.md")
+    found.append(REPLY)
     if agy:
         found += [home / ".gemini" / "GEMINI.md", home / ".gemini" / "config" / "AGENTS.md"]
     unique: dict[Path, Path] = {}
@@ -236,15 +239,16 @@ def main() -> int:
     listed_items = items(root) if root else None
     if listed_items is None:
         return allow(agy)
+    transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
+    turn = last_turn(transcript) if transcript.is_file() else ""
+    if not turn.strip():
+        return allow(agy)
     try:
         tree = fingerprint(root)
     except subprocess.CalledProcessError:
         tree = ""
-    if tree and tree == read_state(root, SEEN):
-        return allow(agy)
-    transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
-    turn = last_turn(transcript) if transcript.is_file() else ""
-    if not turn.strip():
+    seen = f"{tree}:{hashlib.sha256(turn.encode()).hexdigest()}" if tree else ""
+    if seen and seen == read_state(root, SEEN):
         return allow(agy)
     listed, model = settings(listed_items)
     rules = "\n\n".join(f"### {path}\n{path.read_text(errors='replace')}" for path in rule_files(root, listed, agy=agy))
@@ -263,8 +267,8 @@ def main() -> int:
         decided = verdict(result.stdout)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError) as exc:
         return allow(agy, f"subpowers review not run: {type(exc).__name__}")
-    if tree:
-        write_state(root, SEEN, tree)
+    if seen:
+        write_state(root, SEEN, seen)
     violations = [v for v in decided.get("violations") or [] if isinstance(v, dict)]
     if not violations:
         return allow(agy)

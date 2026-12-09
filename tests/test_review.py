@@ -146,7 +146,7 @@ def test_broken_judge_warns_and_allows(repo: Path, log: Path, tmp_path: Path) ->
     assert "review not run" in result.stderr
 
 
-def test_unchanged_tree_since_last_review_skips_the_judge(repo: Path, log: Path, tmp_path: Path) -> None:
+def test_same_turn_on_unchanged_tree_skips_the_judge(repo: Path, log: Path, tmp_path: Path) -> None:
     contract(repo, "- `CLAUDE.md`")
     stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
     (tmp_path / "seen.txt").unlink()
@@ -167,3 +167,22 @@ def test_changed_tree_is_judged_again(repo: Path, log: Path, tmp_path: Path) -> 
 
     assert (tmp_path / "seen.txt").exists()
     assert not (repo / ".git" / "review-shape.jsonl").exists()
+
+
+def test_new_text_on_unchanged_tree_is_judged(repo: Path, log: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+    (tmp_path / "seen.txt").unlink()
+    later = transcript(tmp_path / "later.jsonl", user("how does it work?"), assistant(text("It reads the plan.")))
+
+    stop(repo, later, judge(tmp_path, {"ok": True, "violations": []}))
+
+    assert "It reads the plan." in (tmp_path / "seen.txt").read_text()
+
+
+def test_judge_sees_the_plugin_reply_shape(repo: Path, log: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+
+    assert "### Reply shape" in (tmp_path / "seen.txt").read_text()

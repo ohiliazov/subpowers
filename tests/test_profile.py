@@ -9,6 +9,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parent.parent / "subpowers"
 PROFILE = PLUGIN / "hooks" / "profile.py"
 VERSION = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+REPLY = (PLUGIN / "hooks" / "reply.md").read_text().strip()
 
 
 def prompt(repo: Path) -> subprocess.CompletedProcess[str]:
@@ -68,25 +69,30 @@ def test_profile_without_version_reasks(tmp_path: Path) -> None:
     assert "someone" in context(tmp_path)
 
 
-def test_current_version_adds_nothing(tmp_path: Path) -> None:
+def test_current_version_adds_only_the_reply_shape(tmp_path: Path) -> None:
     subpowered(tmp_path)
     piloted(tmp_path, VERSION)
 
-    assert prompt(tmp_path).stdout == ""
+    assert context(tmp_path) == REPLY
 
 
-def test_newer_recorded_version_adds_nothing(tmp_path: Path) -> None:
+def test_newer_recorded_version_adds_only_the_reply_shape(tmp_path: Path) -> None:
     subpowered(tmp_path)
     piloted(tmp_path, "999.0.0")
 
-    assert prompt(tmp_path).stdout == ""
+    assert context(tmp_path) == REPLY
 
 
-def test_repo_without_subpowers_adds_nothing(tmp_path: Path) -> None:
+def test_repo_without_subpowers_adds_only_the_reply_shape(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
 
-    assert prompt(tmp_path).stdout == ""
+    assert context(tmp_path) == REPLY
 
 
-def test_outside_a_repo_adds_nothing(tmp_path: Path) -> None:
-    assert prompt(tmp_path).stdout == ""
+def test_outside_a_repo_adds_only_the_reply_shape(tmp_path: Path) -> None:
+    assert context(tmp_path) == REPLY
+
+
+def test_reply_shape_makes_the_next_step_runnable() -> None:
+    assert "### Reply shape" in REPLY
+    assert "single-line `bash` block" in REPLY

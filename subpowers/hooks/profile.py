@@ -12,6 +12,7 @@ from guard import stray_warning
 PROFILE = Path("docs/subpowers/profile.md")
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 DECISIONS = (Path("docs/decisions"), Path("docs/subpowers/decisions"))
+REPLY = Path(__file__).resolve().parent / "reply.md"
 
 
 def manifest_version() -> str:
@@ -80,12 +81,8 @@ def main() -> int:
             print("{}")
         return 0
     root = repo_root(payload)
-    if root is None:
-        if agy:
-            print("{}")
-        return 0
     messages: list[str] = []
-    if has_contract(root) or (root / "docs" / "subpowers").is_dir():
+    if root is not None and (has_contract(root) or (root / "docs" / "subpowers").is_dir()):
         running = manifest_version()
         profile = read(root / PROFILE)
         pilot = value(profile, "pilot")
@@ -93,33 +90,30 @@ def main() -> int:
             messages.append(ask(pilot, running))
         if decisions := decision_context(root):
             messages.append(decisions)
+    messages.append(REPLY.read_text().strip())
     if agy:
         session = payload.get("conversationId") or ""
-        if warning := stray_warning(session, contract(root), agy=True):
+        if root is not None and (warning := stray_warning(session, contract(root), agy=True)):
             messages.append(warning)
-        if messages:
-            print(
-                json.dumps(
-                    {
-                        "injectSteps": [{"systemMessage": {"systemMessage": "\n\n".join(messages)}}],
-                        "terminationBehavior": "",
-                    }
-                )
-            )
-        else:
-            print("{}")
-        return 0
-    if messages:
         print(
             json.dumps(
                 {
-                    "hookSpecificOutput": {
-                        "hookEventName": "UserPromptSubmit",
-                        "additionalContext": "\n\n".join(messages),
-                    }
+                    "injectSteps": [{"systemMessage": {"systemMessage": "\n\n".join(messages)}}],
+                    "terminationBehavior": "",
                 }
             )
         )
+        return 0
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "UserPromptSubmit",
+                    "additionalContext": "\n\n".join(messages),
+                }
+            }
+        )
+    )
     return 0
 
 

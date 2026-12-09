@@ -1,9 +1,9 @@
 ---
 kind: suggestion
-status: open
+status: accepted
 pilot: ohiliazov
 from: docs/subpowers/audits/2026-12-05-subpowers-3-phase-close.md
-updated: 2026-12-05
+updated: 2026-12-09
 ---
 
 # Edit-free turns are never reviewed

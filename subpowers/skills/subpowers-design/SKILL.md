@@ -41,6 +41,9 @@ A canvas records decisions. Every board has one state, and a finished canvas hol
   The backend's data shape is never the starting point.
 * **Grill** with `subpowers-spec` Step 2 unless a signed-off spec covers it. Its goal is the yardstick.
 * **Real data** through the contract's `## Inspect`, never placeholders.
+* **One subject per round:** a round works on one feature or component, and every example it previews shows that
+  subject in action. An example without it is swapped for one that has it, never shown empty; when none seems to
+  exist, check what the data carries before claiming so.
 
 ## 2. Canvas structure
 
@@ -89,8 +92,14 @@ block gets one skeleton first. 2–4 layouts, at least one unexpected. **Exit:**
 
 Each block gets its form unless approved as it stands. For every option write the question it answers, the unit it
 judges by and why that unit is the reader's. 3–4 options on real data, at least one unexpected, each drawn alone and in
-place at real width. Before showing, audit siblings: same parts, form and width; no number repeated; one signature
-visual per page. **Exit:** every block approved and filled into the layout.
+place at real width. One component is under review per round. Keep its slot, surrounding components, and input data
+fixed between options for each case. List the cases the round covers before building: relevant data, states and widths.
+Show the same named cases in the same order for every option. When the round covers several conditions, make each
+condition visible or selectable for every option. If an option intentionally handles a case differently, show its
+actual behavior for that case. If a case cannot yet be shown across the options, hold the round or remove that case
+from every option and disclose the reduced scope. Before sharing, compare the rendered cases against the case list and
+audit siblings: same parts, form and width; no number repeated; one signature visual per page. **Exit:** every block
+approved and filled into the layout.
 
 ### 5.3 Finalization
 
