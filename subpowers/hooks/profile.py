@@ -11,6 +11,7 @@ from guard import stray_warning
 
 PROFILE = Path("docs/subpowers/profile.md")
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+DECISIONS = (Path("docs/decisions"), Path("docs/subpowers/decisions"))
 
 
 def manifest_version() -> str:
@@ -51,6 +52,26 @@ def ask(pilot: str | None, running: str) -> str:
     )
 
 
+def decision_context(root: Path) -> str | None:
+    sources = []
+    for folder in DECISIONS:
+        index = folder / "README.md"
+        if (root / index).is_file():
+            sources.append(index)
+        elif (root / folder).is_dir():
+            sources.append(folder)
+    if not sources:
+        return None
+    locations = ", ".join(f"`{source}`" for source in sources)
+    return (
+        f"Before acting on a substantive request or follow-up, locate applicable active decisions in {locations} "
+        "and read the relevant records, alongside the project rules and active plan. If the request conflicts with an "
+        "active decision, quote it and ask whether the owner means to replace it. Before presenting a result or "
+        "claiming completion, compare the observed outcome with the agreed goal and applicable decisions. Report unmet "
+        "criteria or missing evidence. See subpowers-spec Step 2 and subpowers-check."
+    )
+
+
 def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     agy = is_agy(payload)
@@ -70,6 +91,8 @@ def main() -> int:
         pilot = value(profile, "pilot")
         if not (pilot and version(value(profile, "plugin") or "") >= version(running)):
             messages.append(ask(pilot, running))
+        if decisions := decision_context(root):
+            messages.append(decisions)
     if agy:
         session = payload.get("conversationId") or ""
         if warning := stray_warning(session, contract(root), agy=True):
@@ -88,7 +111,14 @@ def main() -> int:
         return 0
     if messages:
         print(
-            json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": messages[0]}})
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "UserPromptSubmit",
+                        "additionalContext": "\n\n".join(messages),
+                    }
+                }
+            )
         )
     return 0
 

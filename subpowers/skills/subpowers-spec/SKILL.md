@@ -24,11 +24,12 @@ Written decisions outrank messages (Step 2). Settle the "what" and "why" before 
 
 ## 2. Grill the idea
 
-**Decisions first.** Written decisions outrank the user's messages, the latest one included. They are the repo's
-rules files (`AGENTS.md`, `CLAUDE.md`), the contract and every file its `## Project rules` references,
-`docs/subpowers/decisions/`, the design index and the plan being run. Before acting on a message, read in full the
-decisions it touches; build what they require, and before showing a result judge it against them rule by rule, never
-against the message alone.
+**Decisions first, on every route.** Before acting on a substantive request or follow-up, locate and read the active
+decisions it touches. Start with the repo's rules files (`AGENTS.md`, `CLAUDE.md`), the contract and its referenced
+rules, the project's decision index (default `docs/subpowers/decisions/`), the design index and the active plan as
+applicable. Use the index to find relevant records and read those records in full. Follow the active decisions until
+the owner explicitly changes them. Before presenting a result or claiming completion, check it against those decisions
+and the approved goal. The completion review in `subpowers-check` records the evidence.
 
 * **Within them:** a message they cover or leave open is carried out inside them.
 * **Against one:** a message that conflicts with a decision is not carried out as written. Quote the decision, say

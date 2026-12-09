@@ -45,6 +45,10 @@ The full suite, never a partial run.
 | "Meets the goal"   | Built result on real data reassessed against the spec's Goal; the user approves. |
 | "Follows decisions" | Every written decision the change touches, checked rule by rule against the built result. |
 
+Start the completion review with the approved goal, or the requested outcome for a task without a spec. For each
+acceptance criterion, cite the observed result or mark it unmet or unverified. Keep the task open when a required
+outcome is still missing, even if the commands pass.
+
 ## 4. Evidence in the plan
 
 Write the numbers into the plan's ticked boxes: `- [x] Run tests: 35 passed; full suite 1037 passed`, not
@@ -54,3 +58,7 @@ Write the numbers into the plan's ticked boxes: `- [x] Run tests: 35 passed; ful
 
 "Should work", "probably fine", "passed earlier", "the typecheck passed so the build is fine", "all boxes are checked":
 each is a hard stop. Run the command.
+
+Leave commit and push to the owner by default. In Codex desktop, hand off through the built-in Git controls and give
+the owner the intended file scope and a suggested commit message when useful. Execute either operation only when the
+owner explicitly asks for it.

@@ -32,6 +32,11 @@ A canvas records decisions. Every board has one state, and a finished canvas hol
 * **Check before showing:** every option against every written decision it touches (`subpowers-spec` Step 2), the
   preferences first, rule by rule, at real width. A breach goes back into the round, never to the owner. Name the
   rules checked in the message.
+* **Exercise interactions before every round:** open the exact preview the owner will receive on desktop and phone.
+  Select each option through its tab and check that the active tab and visible option agree. Click or tap the controls
+  shown in each option and verify their visible result, including dismissal or switching back where applicable. Use
+  the project's browser checks when available. Fix failures and rerun before sharing the round. If verification is
+  blocked, report the blocker and keep the round out of review.
 * **User first:** write who opens the page, what they want to learn and in what order; every block answers one item.
   The backend's data shape is never the starting point.
 * **Grill** with `subpowers-spec` Step 2 unless a signed-off spec covers it. Its goal is the yardstick.
