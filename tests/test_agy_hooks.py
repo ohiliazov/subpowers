@@ -280,7 +280,10 @@ def test_agy_review_parses_agy_transcript_and_blocks_via_json(tmp_path: Path) ->
     assert "Never skip checks." in prompt
     assert "All done." in prompt
     assert "write_file" in prompt
-    assert "old answer" not in prompt
+    assert "## The user's message\n\nnew request" in prompt
+    assert "## The assistant's previous reply\n\nold answer" in prompt
+    assert "old answer" not in prompt.split("## The assistant's last turn", 1)[1]
+    assert "old request" not in prompt
 
     cont = run_hook(
         REVIEW,
@@ -304,3 +307,25 @@ def test_agy_judge_command_omits_default_model_unless_set(monkeypatch) -> None:
     cmd_explicit = review_mod.judge_command("gemini-2.5-pro", agy=True)
     assert "--model" in cmd_explicit
     assert "gemini-2.5-pro" in cmd_explicit
+
+
+def test_agy_edit_guard_reads_the_quoted_path_and_added_text(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git_init(repo)
+
+    res = run_hook(
+        GUARD,
+        {
+            "cwd": str(repo),
+            "hookEventName": "PreToolUse",
+            "conversationId": "c2",
+            "toolCall": {
+                "name": "edit_file",
+                "args": {"Path": json.dumps(str(repo / "app.py")), "Target": "x = 1", "Replacement": "x = 1  # TODO"},
+            },
+        },
+        {"SUBPOWERS_STATE_DIR": str(tmp_path / "state")},
+    )
+
+    assert json.loads(res.stdout)["decision"] == "ask"

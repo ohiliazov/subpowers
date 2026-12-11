@@ -6,13 +6,22 @@ import re
 import sys
 from pathlib import Path
 
-from common import contract, has_contract, is_agy, is_review_child, repo_root
+from common import (
+    PROFILE,
+    SETTINGS,
+    contract,
+    has_contract,
+    is_agy,
+    is_review_child,
+    profile_value,
+    render_core,
+    repo_root,
+)
 from guard import stray_warning
 
-PROFILE = Path("docs/subpowers/profile.md")
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 DECISIONS = (Path("docs/decisions"), Path("docs/subpowers/decisions"))
-REPLY = Path(__file__).resolve().parent / "reply.md"
+MIGRATED = {**SETTINGS, "reply": "adhd"}
 
 
 def manifest_version() -> str:
@@ -30,26 +39,36 @@ def read(path: Path) -> str:
     return path.read_text() if path.is_file() else ""
 
 
-def value(text: str, key: str) -> str | None:
-    found = re.search(rf"^{key}:\s*(.+?)\s*$", text, re.MULTILINE)
-    return found.group(1) if found else None
-
-
 def ask(pilot: str | None, running: str) -> str:
     if pilot:
-        lead = (
+        return (
             f"subpowers updated to {running}: before anything else, ask the user whether `{pilot}` still pilots this "
-            f"work; a `keep` reply confirms it, any other answer replaces the pilot line."
+            f"work; a `keep` reply confirms it, any other answer replaces the pilot line. Then set the plugin line of "
+            f"{PROFILE} to plugin: {running} and leave its other lines as they are. This write is allowed in "
+            "read-only skills and in any message kind. Then carry on with the request."
         )
-    else:
-        lead = (
-            f"subpowers {running}: before anything else, ask the user for a name, handle or email (any one) to record "
-            f"who pilots this work; unattended, use `unknown (unattended)`. Add {PROFILE} to .gitignore."
-        )
+    lines = ", ".join(f"{key}: {value}" for key, value in SETTINGS.items())
     return (
-        f"{lead} Then write {PROFILE} as exactly two lines, no backticks: pilot: <value> and plugin: {running}. "
-        "This write is allowed in read-only skills. Then carry on with the request. Every subpowers artifact copies the pilot into "
-        "its `pilot` field."
+        f"subpowers {running}: before anything else, ask the user for a name, handle or email (any one) to record "
+        f"who pilots this work; unattended, use `unknown (unattended)`. Add {PROFILE} to .gitignore. Then write "
+        f"{PROFILE} with one line each, no backticks: pilot: <value>, plugin: {running}, {lines}. This write is "
+        "allowed in read-only skills and in any message kind. Then carry on with the request. Every subpowers "
+        "artifact copies the pilot into its `pilot` field."
+    )
+
+
+def fill_settings(path: Path) -> list[str]:
+    text = path.read_text()
+    missing = [f"{key}: {value}" for key, value in MIGRATED.items() if profile_value(text, key) is None]
+    if missing:
+        path.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "\n".join(missing) + "\n")
+    return missing
+
+
+def settings_note(added: list[str]) -> str:
+    return (
+        f"subpowers added {', '.join(added)} to {PROFILE}. Tell the user once, in one line, that reply, language and "
+        "questions are set there (reply: adhd or plain; questions: 1 to 3)."
     )
 
 
@@ -65,11 +84,8 @@ def decision_context(root: Path) -> str | None:
         return None
     locations = ", ".join(f"`{source}`" for source in sources)
     return (
-        f"Before acting on a substantive request or follow-up, locate applicable active decisions in {locations} "
-        "and read the relevant records, alongside the project rules and active plan. If the request conflicts with an "
-        "active decision, quote it and ask whether the owner means to replace it. Before presenting a result or "
-        "claiming completion, compare the observed outcome with the agreed goal and applicable decisions. Report unmet "
-        "criteria or missing evidence. See subpowers-spec Step 2 and subpowers-check."
+        f"This repo's written decisions: {locations}. Read the records a message touches before acting on it, as the "
+        "core rule on written decisions says."
     )
 
 
@@ -84,13 +100,15 @@ def main() -> int:
     messages: list[str] = []
     if root is not None and (has_contract(root) or (root / "docs" / "subpowers").is_dir()):
         running = manifest_version()
+        if (root / PROFILE).is_file() and (added := fill_settings(root / PROFILE)):
+            messages.append(settings_note(added))
         profile = read(root / PROFILE)
-        pilot = value(profile, "pilot")
-        if not (pilot and version(value(profile, "plugin") or "") >= version(running)):
+        pilot = profile_value(profile, "pilot")
+        if not (pilot and version(profile_value(profile, "plugin") or "") >= version(running)):
             messages.append(ask(pilot, running))
         if decisions := decision_context(root):
             messages.append(decisions)
-    messages.append(REPLY.read_text().strip())
+    messages.insert(0, render_core(root))
     if agy:
         session = payload.get("conversationId") or ""
         if root is not None and (warning := stray_warning(session, contract(root), agy=True)):

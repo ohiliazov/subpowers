@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from common import contract, is_agy, is_review_child, repo_root, section
+from common import WRITES, contract, is_agy, is_review_child, repo_root, section, written
 
 RULE = re.compile(r"^\s*[-*]\s+(deny|ask|allow)\s+`([^`]+)`\s+`([^`]+)`\s+(?:—|--?)\s+(.+?)\s*$")
 PLACEHOLDER = re.compile(r"<[^>]*>")
@@ -18,14 +18,16 @@ STRAY_PREVIEW = 60
 DEFAULTS = Path(__file__).resolve().parent / "guards.md"
 OPT_OUT = re.compile(r"^\s*[-*]\s+`?dir:`?\s*`?none`?\s*$", re.MULTILINE)
 ARCHIVE = r"docs/subpowers/plans/archive"
-WATCHED = ("Bash", "Read", "Grep", "Glob")
-AGY_WATCHED = ("run_command", "read_file", "view_file", "grep_search", "find_by_name")
+WATCHED = ("Bash", "Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit")
+AGY_WATCHED = ("run_command", "read_file", "view_file", "grep_search", "find_by_name", "edit_file", "write_file")
 TOOL_ALIASES: dict[str, tuple[str, ...]] = {
     "run_command": ("run_command", "Bash"),
     "read_file": ("read_file", "Read"),
     "view_file": ("view_file", "Read"),
     "grep_search": ("grep_search", "Grep"),
     "find_by_name": ("find_by_name", "Glob"),
+    "edit_file": ("edit_file", "Edit"),
+    "write_file": ("write_file", "Write"),
 }
 
 
@@ -68,8 +70,15 @@ def unreachable(text: str, agy: bool = False) -> list[str]:
     ]
 
 
+def subject(tool: str, inputs: dict) -> str:
+    if tool not in WRITES:
+        return json.dumps(inputs, ensure_ascii=False)
+    path, added = written(tool, inputs)
+    return json.dumps({"path": path, "added": added}, ensure_ascii=False)
+
+
 def matching(rules: list[Guard], tool: str, inputs: dict) -> Guard | None:
-    flat = json.dumps(inputs, ensure_ascii=False)
+    flat = subject(tool, inputs)
     names = TOOL_ALIASES.get(tool, (tool,))
     for guard in rules:
         if any(re.fullmatch(guard.tool, name) for name in names) and re.search(guard.pattern, flat):

@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from common import contract, fingerprint, is_agy, is_review_child, read_state, repo_root, section, write_state
+from common import contract, fingerprint, is_agy, is_review_child, read_state, repo_root, section, state, write_state
 
 GREEN = "gate-green"
 RED = "gate-red"
+RUNNING = "gate-running"
 TAIL = 40
 
 
@@ -24,6 +26,34 @@ def gates(root: Path) -> list[str]:
 
 def run(root: Path, command: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, check=False, shell=True, cwd=root, capture_output=True, text=True, errors="replace")
+
+
+def running_elsewhere(root: Path) -> bool:
+    owner = read_state(root, RUNNING)
+    if not owner.isdigit():
+        return False
+    try:
+        os.kill(int(owner), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def run_all(root: Path, commands: list[str], tree: str) -> str | None:
+    write_state(root, RUNNING, str(os.getpid()))
+    try:
+        for command in commands:
+            result = run(root, command)
+            if result.returncode != 0:
+                write_state(root, RED, tree)
+                output = "\n".join((result.stdout + result.stderr).splitlines()[-TAIL:])
+                return f"subpowers gate failed: `{command}` exited {result.returncode}\n{output}"
+        write_state(root, GREEN, tree)
+        return None
+    finally:
+        state(root, RUNNING).unlink(missing_ok=True)
 
 
 def allow(agy: bool, warning: str | None = None) -> int:
@@ -51,7 +81,7 @@ def main() -> int:
     if root is None:
         return allow(agy)
     commands = gates(root)
-    if not commands:
+    if not commands or running_elsewhere(root):
         return allow(agy)
     active = bool(payload.get("continuationActive") if agy else payload.get("stop_hook_active"))
     try:
@@ -63,14 +93,8 @@ def main() -> int:
         return allow(agy)
     if tree == read_state(root, RED):
         return allow(agy, "subpowers gate: still failing on an unchanged tree; stopping without a green gate")
-    for command in commands:
-        result = run(root, command)
-        if result.returncode != 0:
-            write_state(root, RED, tree)
-            output = "\n".join((result.stdout + result.stderr).splitlines()[-TAIL:])
-            return block(agy, f"subpowers gate failed: `{command}` exited {result.returncode}\n{output}")
-    write_state(root, GREEN, tree)
-    return allow(agy)
+    failure = run_all(root, commands, tree)
+    return block(agy, failure) if failure else allow(agy)
 
 
 if __name__ == "__main__":

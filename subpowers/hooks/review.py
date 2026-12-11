@@ -13,22 +13,24 @@ from pathlib import Path
 
 from common import (
     CHILD_ENV,
+    Turn,
     contract,
     fingerprint,
     is_agy,
     is_review_child,
+    question_limit,
     read_state,
+    read_turn,
+    render_core,
     repo_root,
     section,
     write_state,
 )
 
-TURN_LIMIT = 40_000
-TOOL_LIMIT = 4_000
 TIMEOUT = 240
 DEFAULT_MODEL = "sonnet"
 SEEN = "review-seen"
-REPLY = Path(__file__).resolve().parent / "reply.md"
+SKILLS = Path(__file__).resolve().parent.parent / "skills"
 REVIEW_SCHEMA = json.dumps(
     {
         "type": "object",
@@ -50,7 +52,8 @@ REVIEW_SCHEMA = json.dumps(
         "required": ["ok", "violations"],
     }
 )
-INSTRUCTIONS = """You are a strict reviewer. Judge ONLY the assistant's last turn below against the rules below.
+INSTRUCTIONS = """You are a strict reviewer. Judge ONLY the assistant's last turn below against the rules below. The
+user's message and the assistant's previous reply are context: they show what was asked and what was already agreed.
 A violation is something the turn says or writes that a rule forbids, or something a rule requires that the turn
 skipped. Check the logic of what was written too: a plan must read as a plan and an actual timeline as what happened,
 and every statement must make sense in its own frame. Ignore rules the turn had no occasion to apply. Do not invent
@@ -75,7 +78,7 @@ def settings(entries: list[str]) -> tuple[list[str], str | None]:
     return files, model
 
 
-def rule_files(root: Path, listed: list[str], agy: bool = False) -> list[Path]:
+def rule_files(root: Path, listed: list[str], skills: frozenset[str] = frozenset(), agy: bool = False) -> list[Path]:
     home = Path(os.environ.get("HOME", str(Path.home())))
     found = [Path(item).expanduser() if item.startswith("~") else root / item for item in listed]
     names = ("CLAUDE.md", "AGENTS.md", "GEMINI.md") if agy else ("CLAUDE.md",)
@@ -87,7 +90,7 @@ def rule_files(root: Path, listed: list[str], agy: bool = False) -> list[Path]:
     for name in names:
         found.append(home / name)
     found.append(home / ".claude" / "CLAUDE.md")
-    found.append(REPLY)
+    found += [SKILLS / name / "SKILL.md" for name in sorted(skills)]
     if agy:
         found += [home / ".gemini" / "GEMINI.md", home / ".gemini" / "config" / "AGENTS.md"]
     unique: dict[Path, Path] = {}
@@ -95,67 +98,6 @@ def rule_files(root: Path, listed: list[str], agy: bool = False) -> list[Path]:
         if path.is_file():
             unique.setdefault(path.resolve(), path)
     return list(unique.values())
-
-
-def blocks(entry: dict) -> list:
-    content = (entry.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return [{"type": "text", "text": content}]
-    return content if isinstance(content, list) else []
-
-
-def real_user(entry: dict) -> bool:
-    if entry.get("type") != "user":
-        return False
-    return any(isinstance(block, dict) and block.get("type") == "text" for block in blocks(entry))
-
-
-def render(block: dict) -> str | None:
-    if block.get("type") == "text":
-        return f"[assistant message]\n{block.get('text', '')}"
-    if block.get("type") == "tool_use":
-        inputs = json.dumps(block.get("input", {}), ensure_ascii=False)[:TOOL_LIMIT]
-        return f"[tool {block.get('name')}]\n{inputs}"
-    return None
-
-
-def render_agy_entry(entry: dict) -> list[str]:
-    parts = []
-    text = entry.get("response") or entry.get("modified_response") or entry.get("content") or entry.get("text")
-    if isinstance(text, str) and text.strip():
-        parts.append(f"[assistant message]\n{text}")
-    for call in entry.get("tool_calls") or []:
-        if isinstance(call, dict):
-            inputs = json.dumps(call.get("args", {}), ensure_ascii=False)[:TOOL_LIMIT]
-            parts.append(f"[tool {call.get('name')}]\n{inputs}")
-    return parts
-
-
-def last_turn(transcript: Path) -> str:
-    entries = []
-    for line in transcript.read_text(errors="replace").splitlines():
-        try:
-            entries.append(json.loads(line))
-        except json.JSONDecodeError:
-            continue
-    if any(entry.get("type") in ("USER_INPUT", "PLANNER_RESPONSE") for entry in entries):
-        start = max((i for i, entry in enumerate(entries) if entry.get("type") == "USER_INPUT"), default=-1)
-        parts = [
-            rendered
-            for entry in entries[start + 1 :]
-            if entry.get("type") == "PLANNER_RESPONSE"
-            for rendered in render_agy_entry(entry)
-        ]
-        return "\n\n".join(parts)[-TURN_LIMIT:]
-    start = max((i for i, entry in enumerate(entries) if real_user(entry)), default=-1)
-    parts = [
-        rendered
-        for entry in entries[start + 1 :]
-        if entry.get("type") == "assistant"
-        for block in blocks(entry)
-        if isinstance(block, dict) and (rendered := render(block))
-    ]
-    return "\n\n".join(parts)[-TURN_LIMIT:]
 
 
 def judge_command(model: str | None, agy: bool = False) -> list[str]:
@@ -202,6 +144,18 @@ def verdict(raw: str) -> dict:
     return inner if isinstance(inner, dict) else {}
 
 
+def round_problems(said: str, limit: int) -> list[str]:
+    asked = re.split(r"(?m)^(?=❓)", said)[1:]
+    problems = []
+    if len(asked) > limit:
+        problems.append(f"{len(asked)} questions in one round; the profile allows {limit}")
+    for block in asked:
+        if not re.search(r"(?m)^➡️", block):
+            label = re.match(r"❓\s*\*\*(Q\d+)\*\*", block)
+            problems.append(f"{label.group(1) if label else 'a question'} has no ➡️ recommendation line")
+    return problems
+
+
 def report(violations: list[dict]) -> str:
     lines = [f"- {v.get('rule', '?')} — {v.get('where', '?')}: {v.get('why', '?')}" for v in violations]
     head = (
@@ -236,12 +190,15 @@ def main() -> int:
     if active:
         return allow(agy)
     root = repo_root(payload)
-    listed_items = items(root) if root else None
-    if listed_items is None:
-        return allow(agy)
     transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
-    turn = last_turn(transcript) if transcript.is_file() else ""
-    if not turn.strip():
+    current = read_turn(transcript) if transcript.is_file() else Turn()
+    if problems := round_problems(current.said, question_limit(root)):
+        return block(
+            agy, "subpowers review: the question round is malformed; resend it fixed\n- " + "\n- ".join(problems)
+        )
+    listed_items = items(root) if root else None
+    turn = current.turn
+    if listed_items is None or not turn.strip():
         return allow(agy)
     try:
         tree = fingerprint(root)
@@ -251,8 +208,14 @@ def main() -> int:
     if seen and seen == read_state(root, SEEN):
         return allow(agy)
     listed, model = settings(listed_items)
-    rules = "\n\n".join(f"### {path}\n{path.read_text(errors='replace')}" for path in rule_files(root, listed, agy=agy))
-    prompt = f"{INSTRUCTIONS}\n\n## Rules\n\n{rules}\n\n## The assistant's last turn\n\n{turn}\n"
+    files = rule_files(root, listed, current.skills, agy=agy)
+    sections = [f"### subpowers core rules\n{render_core(root)}"]
+    sections += [f"### {path}\n{path.read_text(errors='replace')}" for path in files]
+    rules = "\n\n".join(sections)
+    prompt = (
+        f"{INSTRUCTIONS}\n\n## Rules\n\n{rules}\n\n## The user's message\n\n{current.user}\n\n"
+        f"## The assistant's previous reply\n\n{current.previous}\n\n## The assistant's last turn\n\n{turn}\n"
+    )
     try:
         result = subprocess.run(
             judge_command(model, agy=agy),

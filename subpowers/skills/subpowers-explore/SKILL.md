@@ -1,32 +1,37 @@
 ---
 name: subpowers-explore
 description: >
-  Use for read-only discovery, architectural tracing, or answering questions
-  about existing code. Trigger on: "how does X work", "where is the logic
-  for", "find all usages of", "explain the flow". Read-only: no disk writes,
-  no code modification.
+  Use for read-only discovery: how existing code works, where logic lives,
+  who calls what, how a flow runs. Writes nothing. Not for: changing code
+  (`subpowers-implement`, `subpowers-plan`), defining new behaviour
+  (`subpowers-spec`), a failure with an unknown cause (`subpowers-debug`).
+  Trigger on: "how does X work", "where is the logic for", "find all usages
+  of", "explain the flow".
 ---
 
 # Explore
 
 <directives>
-Report what the code does today. Change nothing. Written decisions first (`subpowers-spec` Step 2): where one covers the question, report it beside the code.
+Goal: an accurate account of what the code does today, cited to `file:line`, so the next decision rests on fact. Not where to patch it and not what it should do: when the question turns into a change, name the skill that takes it and stop.
 </directives>
 
-## 1. Read-only
+## Steps
 
-No writes, no specs, no plans, no code changes, no test or build runs unless asked to observe runtime state. When the
-question turns into a change, route to `subpowers-spec`, `subpowers-plan` or `subpowers-implement`.
+1. **Pin the question.** Restate it in one line and say where the answer ends: the datastore, a payload, the rendered
+   output.
+2. **Trace, don't infer.** Follow the calls through interfaces into their implementations, reading spans, not whole
+   files. A name, a comment or a docstring is a claim to check, never evidence.
+3. **Hold it against the decisions.** Where a written decision or design covers the surface, report it beside the
+   code. A gap between the two is a finding to report, not something to fix.
+4. **Observe runtime only when needed.** Run tests, builds or queries only when asked or when reading cannot settle
+   it, and then through the contract's `## Inspect`.
+5. **Sweep wide through a sub-agent.** More than a handful of files goes to a sub-agent that returns `file:line`
+   citations; reread the load-bearing spans yourself.
+6. **Answer.** Cite `file:function` for every claim, quote the confusing lines, draw a Mermaid diagram only for a
+   complex flow, and mark every inference as one.
 
-## 2. Investigation
+## Done when
 
-* **Trace, don't infer:** follow the call stack through interfaces into implementations, reading spans, not whole
-  files. Names are not evidence.
-* **Boundaries:** state where the logic starts and where it ends (datastore, payload, render).
-* **Sweeps:** more than a handful of files goes to a sub-agent that returns `file:line` citations; read the
-  load-bearing spans yourself.
-
-## 3. Output
-
-Cite `file:function` for every claim, quote the confusing lines, and draw a Mermaid diagram only for a complex flow.
-Stop when answered; name follow-up work in one line only when the findings point at it.
+- The question as asked is answered, every claim cited, inferences marked.
+- Nothing in the repository changed (`docs/subpowers/profile.md` excepted).
+- Follow-up work the findings point at is named in one line with the skill that would take it, and not started.

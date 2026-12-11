@@ -103,3 +103,16 @@ def test_project_dir_wins_over_cwd(repo: Path, tmp_path_factory: pytest.TempPath
     )
 
     assert result.returncode == 2
+
+
+def test_gate_does_not_rerun_inside_its_own_gate_commands(repo: Path) -> None:
+    nested = (
+        'export N=$((${N:-0}+1)); [ "$N" -le 3 ] || exit 0; echo "$N" >> ran.log; '
+        f'echo \'{{"cwd": "."}}\' | {sys.executable} {GATE}'
+    )
+    contract(repo, nested)
+
+    result = stop(repo)
+
+    assert result.returncode == 0
+    assert (repo / "ran.log").read_text() == "1\n"

@@ -1,64 +1,58 @@
 ---
 name: subpowers-check
 description: >
-  Use before claiming any task is complete, and automatically once a plan's
-  tasks are finished. Runs tests, typechecks, and builds to gather concrete
-  evidence. Trigger on: "done", "complete", "finished", "should work", or
-  before any PR.
+  Use before saying work is done, complete, fixed or ready, and
+  automatically once a plan's last task is ticked. Runs the real commands and
+  holds the result against the agreed goal. Trigger on: "done", "complete",
+  "finished", "should work", "ready for review", or before any PR.
 ---
 
 # Check
 
 <directives>
-Run the command, read the output, then make the claim. "Should work" is not verification. Written decisions first (`subpowers-spec` Step 2): a result that breaks one is not done.
+Goal: evidence that the agreed goal is met: the commands run, their output read, each criterion checked against the built result. Not green commands alone: a passing suite on something that misses the goal is not done. Not "should work", "passed earlier" or "all boxes are ticked": each is a reason to run the command.
 </directives>
 
-## 1. Project contract
+## Steps
 
-1. **Present:** `.claude/subpowers.md`'s `## Commands`, `## Inspect` and `## Evidence` are binding; run them verbatim.
-2. **Absent:** find commands in CI, Makefiles and manifests, state them, and get approval before trusting the output.
-   Offer once to create the contract from `../../templates/subpowers.md`, resolved from this skill's directory.
-3. **Stale:** a contract command that no longer matches the repo is fixed in the contract in the same pass, never
-   routed around.
+1. **Take the commands from the contract.** When `.claude/subpowers.md` exists, its `## Commands`, `## Inspect` and
+   `## Evidence` are binding and run verbatim. When it is missing, find the commands in CI, Makefiles and manifests,
+   state them and get approval before trusting their output, and offer once to create the contract from
+   `../../templates/subpowers.md`, resolved from this skill's directory. A contract command that no longer matches the
+   repo is fixed in the contract in the same pass, never routed around.
+2. **Bound the output.** Redirect each command to a scratch file outside the repo, then print its exit status and last
+   40 lines; open more only for a failure. Never pipe into `tail`: the pipe hides the exit status.
+3. **Check state directly** through the terminal (`## Inspect`, HTTP calls, datastore queries); use a browser only
+   for rendering claims.
+4. **Meet the evidence bar** for every claim the reply will make, always with the full suite, never a partial run:
 
-## 2. Direct checks
+| Claim               | Required evidence                                                                    |
+|:--------------------|:-------------------------------------------------------------------------------------|
+| "Tests pass"        | Zero failures across the entire suite.                                               |
+| "No type errors"    | `typecheck` exits clean.                                                             |
+| "Bug is fixed"      | The reproducing test now passes.                                                     |
+| "Feature works"     | New tests pass and the full suite is clean.                                          |
+| "Matches design"    | Side by side with the design at its own widths; every difference fixed or approved.  |
+| "Ready for review"  | Tests, typechecks, linters and builds all pass.                                      |
+| "Plan complete"     | Same as above; ticked boxes are not evidence.                                        |
+| "Slice is green"    | With `suite_expected: red`: the slice's tests pass and every full-suite failure is a known-red one. |
+| "Meets the goal"    | The built result on real data reassessed against the spec's Goal; the user approves. |
+| "Follows decisions" | Every written decision the change touches, checked rule by rule against the result.  |
 
-Confirm state through the terminal (`## Inspect`, HTTP calls, datastore queries); use a browser only for rendering
-claims.
+5. **Review completion against the goal.** Start from the approved goal, or the requested outcome when there is no
+   spec. For each acceptance criterion, cite the observed result or mark it unmet or unverified. A recommendation is
+   reviewed against the user's real task: say what was observed, which benefit is still a hypothesis, and whether the
+   evidence changes the recommendation. Opening a comparison proves access to it; claiming it improves a decision
+   needs a person using it to choose their next action. A full-suite claim is never made from a known-red slice.
 
-**Bounded output:** redirect each command to a scratch file outside the repo, then print its exit status and last 40
-lines. Open more only for failures. Never pipe into `tail`; the pipe hides the exit status.
+## Done when
 
-## 3. Evidence required
-
-The full suite, never a partial run.
-
-| Claim              | Required evidence                                                                 |
-|:-------------------|:----------------------------------------------------------------------------------|
-| "Tests pass"       | Zero failures across the entire suite.                                            |
-| "No type errors"   | `typecheck` exits clean.                                                          |
-| "Bug is fixed"     | The reproducing test now passes.                                                  |
-| "Feature works"    | New tests pass and the full suite is clean.                                       |
-| "Matches design"   | Side by side with the design at its own widths; every difference fixed or approved. |
-| "Ready for review" | Tests, typechecks, linters and builds all pass.                                   |
-| "Plan complete"    | Same as above; ticked boxes are not evidence.                                     |
-| "Meets the goal"   | Built result on real data reassessed against the spec's Goal; the user approves. |
-| "Follows decisions" | Every written decision the change touches, checked rule by rule against the built result. |
-
-Start the completion review with the approved goal, or the requested outcome for a task without a spec. For each
-acceptance criterion, cite the observed result or mark it unmet or unverified. Keep the task open when a required
-outcome is still missing, even if the commands pass.
-
-## 4. Evidence in the plan
-
-Write the numbers into the plan's ticked boxes: `- [x] Run tests: 35 passed; full suite 1037 passed`, not
-`- [x] Run tests: passed`. When the whole plan is verified, set `status: complete` and `next_task: null`.
-
-## 5. Stop conditions
-
-"Should work", "probably fine", "passed earlier", "the typecheck passed so the build is fine", "all boxes are checked":
-each is a hard stop. Run the command.
-
-Leave commit and push to the owner by default. In Codex desktop, hand off through the built-in Git controls and give
-the owner the intended file scope and a suggested commit message when useful. Execute either operation only when the
-owner explicitly asks for it.
+- Every claim in the reply has its evidence from this session, with numbers.
+- A required outcome still missing keeps the task open, even when every command passes.
+- In a plan, ticked boxes carry the numbers (`- [x] Run tests: 35 passed; full suite 1037 passed`, not
+  `- [x] Run tests: passed`); a fully verified plan gets `status: complete` and `next_task: null` and is archived as
+  `subpowers-plan` §4 says.
+- Handed off: a plan task back to `subpowers-plan` for the next task, a failure to `subpowers-debug`, a finished
+  result to the user with its evidence.
+- Commit and push are left to the owner unless they ask for them. In Codex desktop, hand off through the built-in Git
+  controls with the intended file scope and a suggested commit message.

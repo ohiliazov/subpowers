@@ -120,10 +120,56 @@ def test_judge_sees_rules_and_only_the_last_turn(repo: Path, log: Path, tmp_path
     stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
 
     seen = (tmp_path / "seen.txt").read_text()
+    turn = seen.split("## The assistant's last turn", 1)[1]
     assert "Never write «same again» in a plan." in seen
-    assert "Done: the plan is on the canvas." in seen
-    assert "Кінець кола, далі таке саме" in seen
-    assert "old answer" not in seen
+    assert "Done: the plan is on the canvas." in turn
+    assert "Кінець кола, далі таке саме" in turn
+    assert "old answer" not in turn
+    assert "old request" not in seen
+
+
+def test_judge_sees_the_user_message_and_previous_reply(repo: Path, log: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+
+    stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
+
+    seen = (tmp_path / "seen.txt").read_text()
+    assert "## The user's message\n\ndraw the plan" in seen
+    assert "## The assistant's previous reply\n\nold answer" in seen
+
+
+def test_judge_sees_skills_loaded_in_the_turn(repo: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+    loaded = transcript(
+        tmp_path / "skill.jsonl",
+        user("plan the move"),
+        assistant(tool("Skill", skill="subpowers:subpowers-plan")),
+        assistant(text("Plan written.")),
+    )
+
+    stop(repo, loaded, judge(tmp_path, {"ok": True, "violations": []}))
+
+    seen = (tmp_path / "seen.txt").read_text()
+    assert "subpowers-plan/SKILL.md" in seen
+    assert "subpowers-spec/SKILL.md" not in seen
+
+
+def test_skill_body_does_not_cut_the_turn(repo: Path, tmp_path: Path) -> None:
+    contract(repo, "- `CLAUDE.md`")
+    body = {**user("Base directory for this skill: /x/skills/subpowers-spec\n# Spec"), "isMeta": True}
+    loaded = transcript(
+        tmp_path / "meta.jsonl",
+        user("new idea: badges"),
+        assistant(text("Grilling first."), tool("Skill", skill="subpowers-spec")),
+        body,
+        assistant(text("Q1 below.")),
+    )
+
+    stop(repo, loaded, judge(tmp_path, {"ok": True, "violations": []}))
+
+    seen = (tmp_path / "seen.txt").read_text()
+    assert "## The user's message\n\nnew idea: badges" in seen
+    assert "Grilling first." in seen.split("## The assistant's last turn", 1)[1]
 
 
 def test_repeat_stop_after_a_block_allows_without_judging(repo: Path, log: Path, tmp_path: Path) -> None:
@@ -180,9 +226,48 @@ def test_new_text_on_unchanged_tree_is_judged(repo: Path, log: Path, tmp_path: P
     assert "It reads the plan." in (tmp_path / "seen.txt").read_text()
 
 
-def test_judge_sees_the_plugin_reply_shape(repo: Path, log: Path, tmp_path: Path) -> None:
+def test_judge_sees_the_core_rendered_from_the_profile(repo: Path, log: Path, tmp_path: Path) -> None:
     contract(repo, "- `CLAUDE.md`")
+    (repo / "docs" / "subpowers").mkdir(parents=True)
+    (repo / "docs" / "subpowers" / "profile.md").write_text("pilot: me\nreply: adhd\nlanguage: Ukrainian\n")
 
     stop(repo, log, judge(tmp_path, {"ok": True, "violations": []}))
 
-    assert "### Reply shape" in (tmp_path / "seen.txt").read_text()
+    seen = (tmp_path / "seen.txt").read_text()
+    assert "## Message kind" in seen
+    assert "Write replies in Ukrainian." in seen
+    assert "### Reply shape" in seen
+
+
+def rounds(tmp_path: Path, reply: str) -> Path:
+    return transcript(tmp_path / "rounds.jsonl", user("new idea: badges"), assistant(text(reply)))
+
+
+def question(n: int, recommended: bool = True) -> str:
+    line = f"❓ **Q{n}** - **Title {n}**: body {n}?\n\n"
+    return line + (f"➡️ Yes, option {n}.\n\n" if recommended else "")
+
+
+def test_more_questions_than_the_profile_allows_blocks_without_judging(repo: Path, tmp_path: Path) -> None:
+    (repo / "docs" / "subpowers").mkdir(parents=True)
+    (repo / "docs" / "subpowers" / "profile.md").write_text("pilot: me\nquestions: 2\n")
+
+    result = stop(repo, rounds(tmp_path, "".join(question(n) for n in (1, 2, 3))), judge(tmp_path, {"ok": True}))
+
+    assert result.returncode == 2
+    assert "3 questions" in result.stderr
+    assert not (tmp_path / "seen.txt").exists()
+
+
+def test_question_without_recommendation_blocks(repo: Path, tmp_path: Path) -> None:
+    result = stop(repo, rounds(tmp_path, question(1) + question(2, recommended=False)), judge(tmp_path, {"ok": True}))
+
+    assert result.returncode == 2
+    assert "Q2" in result.stderr
+    assert "➡️" in result.stderr
+
+
+def test_well_formed_round_passes(repo: Path, tmp_path: Path) -> None:
+    result = stop(repo, rounds(tmp_path, "".join(question(n) for n in (1, 2, 3))), judge(tmp_path, {"ok": True}))
+
+    assert result.returncode == 0

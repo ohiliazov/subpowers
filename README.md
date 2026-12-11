@@ -28,17 +28,25 @@ Install at **user scope** to get the skills in every project.
 | `subpowers-debug`     | Expose the root cause before changing code. 3-strike limit. | A test fails or behavior is wrong and you don't know why.                |
 | `subpowers-check`     | Run the command, read the output, *then* make the claim.   | Before saying "done" — and automatically after a plan's last task.       |
 
-Every skill builds production-grade solutions only. Shortcuts (stubs, fakes outside tests, hardcoded stand-ins,
-deferred TODOs, skipped error handling, disabled checks, workarounds over the root cause, leftover scaffolding) are
-never offered or built unless your own message names one and asks for it; a "yes" to the agent's question never
-counts. The rule is defined once, in `subpowers-spec` Step 2.
+## The Core Rules
 
-Written decisions come first, your messages second. The repo's rules files, the contract and the files its
-`## Project rules` references, `docs/subpowers/decisions/`, the design index and the plan being run are read before
-acting, and every result is judged against them rule by rule before you see it, never against your latest message
-alone. A message that conflicts with a decision is not followed as written: the agent quotes the decision and grills
-the change. If you still want it, that is a new decision, recorded where the old one lives in the same change that
-applies it, and then followed. Urgency or repetition never suspends one. Also defined once, in `subpowers-spec` Step 2.
+What holds on every message lives in one file, [`hooks/core.md`](subpowers/hooks/core.md), which the profile hook adds to
+every prompt, in any folder, whether or not a skill is loaded. Each skill adds only the steps of its own phase.
+
+* **Message kind:** every message is classified (`sidetrack`, `new idea`, `bug`, `change`, `question`, `continue`, first
+  fit wins) and the kind opens the reply's state line, e.g. `change · login fix · task 2 of 4 · token refresh works`.
+* **Challenge first:** a `new idea` is grilled in rounds of yes-default questions, the first being the approach (a
+  recommendation, two alternatives, one unexpected), until nothing is open and you confirm a summary. A `sidetrack` is
+  named in one line with one question: finish first and park it as a suggestion, or switch now.
+* **Judgement:** the agent works out who uses the result and what they are trying to do, tests the premise against the
+  strongest alternative, and says when it disagrees. Facts it looks up; decisions it asks; delegated choices it makes.
+* **Written decisions first:** rules files, the contract, `docs/subpowers/decisions/`, the design index and the plan
+  outrank your latest message. A conflicting message is quoted against the decision and grilled; urgency never
+  suspends one.
+* **Production grade only, weaker options refused once:** shortcuts (stubs, fakes outside tests, hardcoded stand-ins,
+  deferred TODOs, skipped checks, workarounds) are never offered. When your own message asks for something weaker, the
+  agent says once what is better and what it costs, builds it only when you repeat the request in your own words, and
+  records that as a dated decision.
 
 They cross-reference each other deliberately to prevent AI scope-creep. The plan state-block schema lives only in
 `subpowers-plan`; the evidence bar lives only in `subpowers-check`; a project's own conventions live only in that
@@ -91,15 +99,23 @@ Everything the skills write lives under `docs/subpowers/`, defined once in `subp
 | `audits/`      | Review reports from implement's escalation and plan's phase close.     |
 
 Every artifact opens with `kind`, `status`, `pilot` and `updated`. Suggestions come from review: duplication outside a
-diff, findings outside the task, phase-close findings. Nothing in one is acted on without your yes; an accepted one goes
-through spec and the resulting work records it in `from`, a rejected one keeps its reason so it is not raised again.
+diff, findings outside the task, phase-close findings, parked sidetracks. Nothing in one is acted on without your yes; an
+accepted one goes to implement when it is 1-2 files with a settled purpose and through spec otherwise, and the
+resulting work records it in `from`; a rejected one keeps its reason so it is not raised again.
 
 `pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
 (`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one. The
 same file holds a `plugin:` line with the version the pilot was confirmed with; when a newer plugin runs, the hook
-asks again and one `keep` confirms it. Every prompt, in any folder, also carries the reply shape from
-`hooks/reply.md`: first line to act on, a state line, and a last `Next:` line whose action the user can take at once —
-a single-line `bash` block with every argument filled in for a step they run, a full URL for a page. Designs are always local, one HTML file per page
+asks again and one `keep` confirms it. The same file holds three settings the hook renders into the core:
+
+| Line | Values | Default |
+|:-----|:-------|:--------|
+| `reply:` | `adhd` adds [`hooks/reply-adhd.md`](subpowers/hooks/reply-adhd.md) (first line to act on, a state line, a last `Next:` line the user can act on at once); `plain` leaves it out | `plain` for a new pilot; a profile written before 4.0 gets `adhd`, the shape it had |
+| `language:` | the language replies are written in | `English` |
+| `questions:` | the most questions per grilling round, 1–3 | `3` |
+
+Missing lines are added with their defaults and announced once. A repo without a profile reads
+`~/.config/subpowers/profile.md`, then the defaults. Designs are always local, one HTML file per page
 under `docs/subpowers/design/`, never a published Artifact. Subpowers data lives under `docs/subpowers/`;
 `.claude/subpowers.md` only says how the repo runs.
 
@@ -117,6 +133,8 @@ gates only if that fingerprint differs from the last green one. A failure blocks
 command and its last 40 lines. Each failing tree is reported once: stopping again on it, including on a turn that
 changed nothing, is allowed with a warning rather than looping. The repo is `CLAUDE_PROJECT_DIR`, so a `cd` elsewhere
 does not move the gate. State lives in `.git/subpowers/`. The hook times out after 600 s. No contract, or no `## Gates`, and the hook does nothing.
+While the gates run, `.git/subpowers/gate-running` holds the hook's pid, so a gate command that runs the hook again
+(a test suite that exercises it, say) finds it running and passes instead of recursing.
 
 The gates are shell commands from the repo's own contract and run at every changed Stop with no prompt, like any
 project hook: enable the plugin only in repos whose contract you trust.
@@ -124,31 +142,59 @@ project hook: enable the plugin only in repos whose contract you trust.
 ## The Review Hook
 
 Gates check what tools can check; `hooks/review.py` checks the rest. When a turn ends in a repo whose contract has a
-`## Review` section and the turn or the working tree changed since the last review, the hook sends the turn (assistant messages and tool inputs since the last user message, capped at
-40,000 characters) and the rule files to a separate `claude -p` judge with no tools, no hooks and no saved session. The
-rule files are the section's backticked paths plus every `CLAUDE.md` from the repo's parent up to `~` and
-`~/.claude/CLAUDE.md`, and the plugin's `hooks/reply.md`. A `model: <name>` bullet picks the judge's model (default `sonnet`). A violation blocks the turn
+`## Review` section and the turn or the working tree changed since the last review, the hook sends the turn (assistant
+messages and tool inputs since the last user message, capped at 40,000 characters), with your message and the
+previous reply as context, to a separate `claude -p` judge with no tools, no hooks and no saved session. Without your
+message the judge could not tell whether an idea was challenged or a sidetrack named. The rules it judges against are
+the core rendered from your profile, the `SKILL.md` of every subpowers skill loaded in the turn, the section's
+backticked paths, every `CLAUDE.md` from the repo's parent up to `~` and `~/.claude/CLAUDE.md`. A
+`model: <name>` bullet picks the judge's model (default `sonnet`). A violation blocks the turn
 with each rule, where it broke and why, and asks for the correction only, since the answer is already on screen; the
 next stop is allowed, so a disputed verdict never loops. A turn that only talks is reviewed too; the same turn on the
 same tree is reviewed once. A judge that
 fails or times out (240 s) lets the turn end with a `review not run` warning. No contract, or no `## Review`, and the
 hook does nothing. Each review is one model call and counts against your usage.
 
+Before any judge, in every repo, the hook checks the question round for free: a reply with more `❓` questions than
+the profile's `questions:` allows, or a `❓` without its `➡️` recommendation line, is blocked with what is wrong.
+
+## The Lock Hook
+
+Grilling only works if nothing is built before you answer. Before every `Edit`, `Write` or `NotebookEdit` call (and
+Antigravity's `edit_file` and `write_file`), `hooks/lock.py` reads the current turn from the transcript and denies a
+write inside the repo while no message kind has been stated yet, or while the stated kind is `new idea` or
+`sidetrack`. Writes outside the repo (the session scratchpad, memory), to `docs/subpowers/profile.md`, and the
+`.gitignore` line for it pass. Misnaming the kind to get past the lock is something the review judge checks. A write
+through `Bash` (`sed -i`, a heredoc) is not locked; the judge catches it after the fact.
+
 ## The Guard Hook
 
-Prose rules can be skipped; a guard cannot. Before every `Bash`, `Read`, `Grep` or `Glob` call, `hooks/guard.py` matches the tool name (full
-match) and the call's input as JSON (search) against the contract's `## Guards`, then the plugin's defaults in
+Prose rules can be skipped; a guard cannot. Before every `Bash`, `Read`, `Grep`, `Glob`, `Edit`, `Write` or
+`NotebookEdit` call, `hooks/guard.py` matches the tool name (full match) and the call's input as JSON (search) against
+the contract's `## Guards`, then the plugin's defaults in
 [`hooks/guards.md`](subpowers/hooks/guards.md). The first match decides: `deny` blocks the call and hands the agent the
 guard's reason, `ask` turns it into a permission prompt, `allow` lets it through, which is how a contract overrides a
-default. An `ask` asks once per session: when the user approves it and the call runs, a `PostToolUse` hook remembers
+default. For an edit, the input a pattern sees is `{"path": "<file>", "added": "<new text>"}`, never the text being
+replaced, so removing a `TODO` passes and adding one does not. An `ask` asks once per session: when the user approves it and the call runs, a `PostToolUse` hook remembers
 that guard for the session, and its later matches go through without a prompt. A new session asks again.
 
 The defaults hold in every repo, contract or not: no force-push, no whole-repo destructive git, no install and no
-read of a `.env` secrets file (`.env.example` excepted) without a prompt. Unless `## Plans` says `dir: none`, they also
+read of a `.env` secrets file (`.env.example` excepted) without a prompt, and no shortcut marker (`TODO`, `FIXME`,
+`noqa`, `type: ignore`, `@ts-ignore`, a skipped test) added to a non-Markdown file without one. Unless `## Plans` says `dir: none`, they also
 keep `docs/subpowers/plans/archive` closed to reading unless the user approves (moving a finished plan into it, or
 excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
 that need judgment belong to the review hook. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
 names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 4.0
+
+* `hooks/reply.md` is gone: the rules for every message are `hooks/core.md`, and the ADHD reply shape is
+  `hooks/reply-adhd.md`, used when `docs/subpowers/profile.md` says `reply: adhd`. Your existing profile gets
+  `reply: adhd`, `language: English` and `questions: 3` on the first prompt; edit them there.
+* Every reply states its message kind; a `new idea` or `sidetrack` turn cannot write to the repo.
+* Guards now see edits. A contract guard on `Edit`/`Write` matches `{"path", "added"}`, not the raw tool input.
+* A shortcut marker added to code asks first; a contract `allow` turns off one a repo uses on purpose.
+* Skills cite the core rules instead of `subpowers-spec` Step 2.
 
 ## Upgrading to 3.5
 

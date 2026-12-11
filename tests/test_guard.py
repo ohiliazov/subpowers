@@ -210,3 +210,25 @@ def test_a_guard_on_a_tool_the_hook_never_sees_is_reported(tmp_path: Path) -> No
 
     assert "ArtifactComments" in message
     assert "Bash|Read|Grep|Glob" in message
+
+
+def test_shortcut_added_to_code_asks(tmp_path: Path) -> None:
+    contract(tmp_path, None)
+    decided = call(tmp_path, "Edit", file_path="/r/app.py", old_string="x = 1", new_string="x = 1  # TODO: real value")
+    assert decided["permissionDecision"] == "ask"
+    assert call(tmp_path, "Write", file_path="/r/app.ts", content="// @ts-ignore\nrun()")["permissionDecision"] == "ask"
+
+
+def test_shortcut_word_in_markdown_passes(tmp_path: Path) -> None:
+    contract(tmp_path, None)
+    assert call(tmp_path, "Edit", file_path="/r/notes.md", old_string="a", new_string="a TODO is a shortcut") is None
+
+
+def test_removing_a_shortcut_passes(tmp_path: Path) -> None:
+    contract(tmp_path, None)
+    assert call(tmp_path, "Edit", file_path="/r/app.py", old_string="x = 1  # TODO", new_string="x = 1") is None
+
+
+def test_contract_allow_overrides_the_shortcut_guard(tmp_path: Path) -> None:
+    contract(tmp_path, "- allow `Edit|Write` `noqa` — This repo keeps reviewed noqa markers.")
+    assert call(tmp_path, "Edit", file_path="/r/app.py", old_string="a", new_string="import x  # noqa: F401") is None

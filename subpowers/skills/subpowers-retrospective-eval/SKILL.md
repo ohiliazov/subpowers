@@ -3,14 +3,18 @@ name: subpowers-retrospective-eval
 description: >
   Review real project conversations for harness failures and improvements. Use when the owner asks for a
   retrospective harness eval, conversation baseline, or follow-up after changing agent rules, skills, hooks,
-  or tooling.
+  or tooling. Not for: checking the current task (`subpowers-check`) or a
+  live failure (`subpowers-debug`).
 ---
 
 # Retrospective harness evaluation
 
-Run on the owner's request, preferably in a fresh session. Use completed conversations from ordinary work.
-Keep this workflow separate from plan execution and completion checks. Do not start a replay runner, call
-another model to judge, install a hook, or schedule collection.
+<directives>
+Goal: evidence from real conversations about where the harness (rules, skills, hooks) helped or failed, scored the same way each run so changes can be compared, and turned into proposals the owner decides on. Not a verdict on one memorable session, not a fix applied on the spot, and not a new tool: no replay runner, no second model as judge, no hook, no scheduled collection.
+</directives>
+
+Run on the owner's request, preferably in a fresh session, on completed conversations from ordinary work. Keep it
+separate from plan execution and completion checks.
 
 ## 1. Select the evidence
 
@@ -57,3 +61,10 @@ Append a dated run to the existing project audit. If there is no audit, create
 cohort, eligible counts by check and client, verifiable examples, and proposed actions. Preserve earlier results.
 Summarize what the owner needs to decide. Ask before adding or replacing a standing decision, changing the
 plugin or project tooling, or publishing the audit. A request to run the evaluation authorizes the audit itself.
+
+## Done when
+
+- The cohort, its selection rule and the versions it ran on are recorded before any score.
+- Every score cites a session and turn, and sparse or mixed comparisons are marked inconclusive.
+- The dated run is appended to the project's audit, with raw transcripts and sensitive values left out.
+- The owner has a short list of decisions to make; nothing standing was changed without their yes.
