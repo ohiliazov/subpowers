@@ -22,7 +22,7 @@ Install at **user scope** to get the skills in every project.
 |:----------------------|:-----------------------------------------------------------|:-------------------------------------------------------------------------|
 | `subpowers-explore`   | Read-only. No writes, no code changes.                     | You need to know "how X works" without triggering code changes or plans. |
 | `subpowers-spec`      | Decisions first; grill new ideas; lock the *what*.         | A message brings a new idea, or "done" is still fuzzy.                   |
-| `subpowers-design`    | Page first; every board badged; finish with approved only. | A page or component needs drawing, or a canvas has comments to answer.    |
+| `subpowers-design`    | Page first; approvals Locked; finish with approved only.   | A page or component needs drawing, or a canvas has comments to answer.    |
 | `subpowers-plan`      | Scope and sequence multi-file work in writing before code. | The change spans several files or systems.                               |
 | `subpowers-implement` | Red → green → refactor, then review.                       | 1–2 files, purpose already clear.                                        |
 | `subpowers-debug`     | Expose the root cause before changing code. 3-strike limit. | A test fails or behavior is wrong and you don't know why.                |
@@ -35,14 +35,16 @@ every prompt, in any folder, whether or not a skill is loaded. Each skill adds o
 
 * **Message kind:** every message is classified (`sidetrack`, `new idea`, `bug`, `change`, `question`, `continue`, first
   fit wins) and the kind opens the reply's state line, e.g. `change · login fix · task 2 of 4 · token refresh works`.
-* **Challenge first:** a `new idea` is grilled in rounds of yes-default questions, the first being the approach (a
-  recommendation, two alternatives, one unexpected), until nothing is open and you confirm a summary. A `sidetrack` is
-  named in one line with one question: finish first and park it as a suggestion, or switch now.
+* **Challenge first:** a `new idea` is grilled in one pass of yes-default questions, the first being the approach (a
+  recommendation, two alternatives, one unexpected). Only decisions that change what you get are asked; your answers
+  are Locked as given, the agent's own choices are listed under Discretion, and a separate idea raised meanwhile is
+  Deferred. A `sidetrack` is named in one line with one question: finish first and park it as a suggestion, or switch
+  now.
 * **Judgement:** the agent works out who uses the result and what they are trying to do, tests the premise against the
   strongest alternative, and says when it disagrees. Facts it looks up; decisions it asks; delegated choices it makes.
 * **Written decisions first:** rules files, the contract, `docs/subpowers/decisions/`, the design index and the plan
   outrank your latest message. A conflicting message is quoted against the decision and grilled; urgency never
-  suspends one.
+  suspends one. A Locked decision changes only by your word: no edit, tool or complaint reopens it.
 * **Production grade only, weaker options refused once:** shortcuts (stubs, fakes outside tests, hardcoded stand-ins,
   deferred TODOs, skipped checks, workarounds) are never offered. When your own message asks for something weaker, the
   agent says once what is better and what it costs, builds it only when you repeat the request in your own words, and
@@ -94,8 +96,8 @@ Everything the skills write lives under `docs/subpowers/`, defined once in `subp
 |:---------------|:-----------------------------------------------------------------------|
 | `plans/`       | Specs and plans; finished ones move to `plans/archive/`.               |
 | `suggestions/` | One improvement per file: `open`, `accepted` or `rejected`.            |
-| `decisions/`   | Design taste and each page's decisions record.                         |
-| `design/`      | `index.md` (what the designs cover, primitives, icons, labels) and every page canvas.   |
+| `decisions/`   | Design taste and each page's Locked, Deferred and Discretion lists.    |
+| `design/`      | `index.md` (what the designs cover, primitives, icons) and every page canvas. |
 | `audits/`      | Review reports from implement's escalation and plan's phase close.     |
 
 Every artifact opens with `kind`, `status`, `pilot` and `updated`. Suggestions come from review: duplication outside a
@@ -112,7 +114,7 @@ asks again and one `keep` confirms it. The same file holds three settings the ho
 |:-----|:-------|:--------|
 | `reply:` | `adhd` adds [`hooks/reply-adhd.md`](subpowers/hooks/reply-adhd.md) (first line to act on, a state line, a last `Next:` line the user can act on at once); `plain` leaves it out | `plain` for a new pilot; a profile written before 4.0 gets `adhd`, the shape it had |
 | `language:` | the language replies are written in | `English` |
-| `questions:` | the most questions per grilling round, 1–3 | `3` |
+| `questions:` | the most questions per message, 1–3 | `3` |
 
 Missing lines are added with their defaults and announced once. A repo without a profile reads
 `~/.config/subpowers/profile.md`, then the defaults. Designs are always local, one HTML file per page
@@ -155,7 +157,7 @@ same tree is reviewed once. A judge that
 fails or times out (240 s) lets the turn end with a `review not run` warning. No contract, or no `## Review`, and the
 hook does nothing. Each review is one model call and counts against your usage.
 
-Before any judge, in every repo, the hook checks the question round for free: a reply with more `❓` questions than
+Before any judge, in every repo, the hook checks the questions for free: a reply with more `❓` questions than
 the profile's `questions:` allows, or a `❓` without its `➡️` recommendation line, is blocked with what is wrong.
 
 ## The Lock Hook
@@ -185,6 +187,13 @@ keep `docs/subpowers/plans/archive` closed to reading unless the user approves (
 excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
 that need judgment belong to the review hook. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
 names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 4.1
+
+* Grilling is one pass with no summary to confirm: your answers are Locked as given. Page decisions files gain
+  `## Locked`, `## Deferred` and `## Discretion`; existing approved entries count as Locked, no rewrite needed.
+* Board badges are gone: a board's place on the canvas is its state. Delete the `labels:` bullet from
+  `docs/subpowers/design/index.md`.
 
 ## Upgrading to 4.0
 

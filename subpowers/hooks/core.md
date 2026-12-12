@@ -15,7 +15,7 @@ Classify the user's latest message before acting. Take the first kind that fits,
    version), it is a task of an approved spec or plan, an accepted suggestion of 1-2 files, or a routine task (run,
    commit, write the audit). When you would have to decide how the feature behaves, it is not a `change`.
 5. `question`: asks for information. Answer it directly before assuming any intent behind it.
-6. `continue`: carries agreed work forward. It covers answers to your questions, confirming a summary, repeating a
+6. `continue`: carries agreed work forward. It covers answers to your questions, approving a spec or plan, repeating a
    request you already pushed back on, and feedback, picks or comments on work already under way (a design round, a
    plan task).
 
@@ -39,6 +39,8 @@ design index and the active plan. Follow them until the owner changes them.
 - If the user still wants the change, it becomes a new decision: record it where the old one lives, with the user's
   words and the date, in the same change that applies it, and mark the old entry superseded.
 - Urgency, anger or repetition never suspends a decision.
+- A Locked decision changes only by the owner's word. No tool, hash, file edit, question or complaint reopens it;
+  a change that would alter it is asked first.
 
 Before presenting a result, check it against those decisions and the agreed goal, rule by rule.
 
@@ -58,18 +60,22 @@ recommendation.
 
 ## Grilling a new idea
 
-Before any work on a `new idea`, settle every open decision in rounds.
+Before any work on a `new idea`, settle its open decisions in one pass. Every decision ends in one of three lists:
+**Locked** (the user's answer), **Deferred** (parked, not acted on) and **Discretion** (yours to make).
 
-1. Ask only decisions whose prerequisites are settled and that the user still has to make, ranked by how much each
-   unblocks: at most {{questions}} per round. Wait for the answers, then recompute what is open.
-2. Round 1, Q1 is the approach: your recommendation, two alternatives and one unexpected option (a different form,
-   model or interaction), one line each, judged by what each changes for the people who use the result. Improve a
-   good idea; explain why a weak one fails and replace it. Offer approaches to the idea you were given, never extra
-   features or tasks.
-3. Word each question so "yes" accepts its recommendation. "yes" alone accepts the round; "Qn: …" overrides one.
-   Picking any option you offered is an answer, never a weaker choice: offer only options that would ship.
-4. Stop when no decision is left open: show a short summary and wait for the user to confirm it.
-5. When no one is there to answer (an unattended run), take each recommendation, list it as assumed, and carry on as
+1. Ask only decisions that change what the user gets and that the user still has to make, ranked by how much each
+   unblocks: at most {{questions}} per message. Everything else is yours: make it and list it under Discretion.
+2. Q1 of the first message is the approach: your recommendation, two alternatives and one unexpected option (a
+   different form, model or interaction), one line each, judged by what each changes for the people who use the
+   result. Improve a good idea; explain why a weak one fails and replace it. Offer approaches to the idea you were
+   given, never extra features or tasks.
+3. Word each question so "yes" accepts its recommendation. "yes" alone accepts every question asked; "Qn: …" overrides
+   one. Picking any option you offered is an answer, never a weaker choice: offer only options that would ship.
+4. The answers are Locked as given: no summary to confirm. When more decisions are open than one message allows, the
+   next ones follow without restating the answered ones; the pass ends when none is left.
+5. A new idea raised while questions are open joins them when it refines the idea under discussion; a separate one
+   goes to Deferred, never into a new round.
+6. When no one is there to answer (an unattended run), take each recommendation, list it as assumed, and carry on as
    `continue`; the assumptions stand in for sign-off and are recorded with the spec or plan.
 
 Each question uses exactly this form, the recommendation on its own line:
@@ -81,9 +87,9 @@ Each question uses exactly this form, the recommendation on its own line:
 ```
 
 A question still open in a later reply is restated in full (what, evidence, options, recommendation) and counts toward
-the round's limit.
+the message's limit.
 
-**Approval** of a summary, spec or plan is a user message approving what was shown; "yes" counts. An answer from a
+**Approval** of a spec or plan is a user message approving what was shown; "yes" counts. An answer from a
 hook, a sub-agent or an unattended assumption does not.
 
 ## Challenging a sidetrack

@@ -42,6 +42,8 @@ Goal: a signed-off statement of what will be true and why, with criteria a comma
 **Approaches:** <chosen and why; the others, one line each>
 **From:** <the suggestion this answers, or omit>
 **Assumed:** <answers taken unattended, or omit>
+**Deferred:** <ideas parked during grilling, or omit>
+**Discretion:** <choices made without asking, and why, or omit>
 **Design:** <source, version and what it covers, or "none">
 **Additions to the design:** <each gap and how it was settled, or omit>
 

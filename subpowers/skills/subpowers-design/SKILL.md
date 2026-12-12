@@ -3,10 +3,11 @@ name: subpowers-design
 description: >
   Use for visual design on a canvas: a new page, a redesign, options for a
   component or an icon, or a round of canvas comments. Runs page layout MVP,
-  then components, then page finalization; every board is created, selected,
-  rejected or approved, and a finished canvas holds approved boards only. Not
-  for: the what and why of a feature or backend design (`subpowers-spec`),
-  building an approved design (`subpowers-plan` or `subpowers-implement`).
+  then components, then page finalization; every approval is Locked with the
+  owner's words and never reopens without them, and a finished canvas holds
+  approved boards only. Not for: the what and why of a feature or backend
+  design (`subpowers-spec`), building an approved design (`subpowers-plan` or
+  `subpowers-implement`).
   Trigger on: "design", "redesign", "draw options", "mockup", "canvas",
   "board", "/design".
 ---
@@ -14,15 +15,14 @@ description: >
 # Design
 
 <directives>
-Goal: an approved page whose every block answers a question its reader has, drawn on real data from reused primitives, with the decisions behind it written down. Not a component admired in isolation, not options that differ only in decoration, and not the backend's data shape put on screen. A canvas records decisions: every board has one state, and a finished canvas holds only approved boards.
+Goal: an approved page whose every block answers a question its reader has, drawn on real data from reused primitives, with the decisions behind it written down. Not a component admired in isolation, not options that differ only in decoration, and not the backend's data shape put on screen. Every approval is Locked in writing and changes only by the owner's word, and a finished canvas holds only approved boards.
 </directives>
 
 ## 1. Ground the round
 
 1. **Find the setup.** The design index `docs/subpowers/design/index.md` (from `../../templates/design.md`) names
-   `covers:`, `primitives:` (the shared components table), `icons:` (the icons board) and `labels:` (badge text per
-   state); without one, find them and confirm once. A `workflow:` file in the index replaces §2–§5; this section and
-   §6 still apply.
+   `covers:`, `primitives:` (the shared components table) and `icons:` (the icons board); without one, find them and
+   confirm once. A `workflow:` file in the index replaces §2–§5; this section and §6 still apply.
 2. **Stay local.** Each page's canvas is the file `docs/subpowers/design/<page>.html`, drawn, rendered and changed on
    disk. Never call the Artifact tool or start from a Design type for a canvas.
 3. **Read before drawing:** `docs/subpowers/decisions/design-preferences.md` in full, the page's
@@ -40,24 +40,29 @@ Goal: an approved page whose every block answers a question its reader has, draw
   in a Markdown or CSV file, never on a canvas.
 * **Areas:** the page layout (desktop and phone), approved components, and a work area with the current round beside
   the board it builds on. Sticky notes explain each round.
-* **A board is a pair:** desktop and phone share one name, state and badge.
+* **A board is a pair:** desktop and phone share one name.
 * **Never overwrite:** each iteration is a new numbered board, and a new round runs beside the previous one. Only the
   approved page layout is edited in place, filled with each component as it is approved.
 
-## 3. Board lifecycle
+## 3. Decisions
 
-| State | Badge | Set by | On the canvas |
-|-------|-------|--------|---------------|
-| created | pending | drawing it | in the work area beside its base |
-| selected | best, not approved | the owner picking it | the round's other boards and its unapproved base are deleted |
-| rejected | none | the owner declining, or any hesitant comment | deleted in the same change |
-| approved | approved | explicit approval only | moves to the approved area; rivals deleted; the page layout is filled with it |
+The page's decisions file holds three sections:
 
-* A pick ("go with C") selects; only explicit approval approves. Hesitation is a no.
-* Before deleting a board, write what the owner liked in it into the page's decisions file.
+* **Locked:** what the owner approved, each entry with their words and the date. Only their explicit approval adds
+  one; a pick or hesitation does not. Only their word changes or removes one: no edit, tool, question or complaint
+  reopens it.
+* **Deferred:** ideas raised and parked, not acted on until the owner brings one back.
+* **Discretion:** choices you made yourself and why, such as a tweak that keeps a Locked board's form or numbers that
+  move with real data.
+
+On the canvas, where a board sits is its state:
+
+* A new board is drawn in the work area beside its base.
+* A pick ("go with C") keeps that board and deletes the round's other boards; a no or a hesitant comment deletes it.
+* An approved board moves to the approved area, its rivals are deleted, and the page layout is filled with it.
+* Before deleting a board, write what the owner liked in it into the decisions file.
 * Delete a board only after every thread on it has a reply. The owner resolves threads.
 * Two approved layouts coexist only during finalization, until one is approved.
-* Every badge uses `labels:` and changes with the state.
 
 ## 4. Primitives and icons
 
@@ -115,10 +120,11 @@ questions.
    available. Fix failures and rerun; when verification is blocked, report the blocker and keep the round out of
    review.
 6. **Take picks and approvals** from the canvas or the owner's own words; never ask for one as a ❓ question.
-7. **After approval,** only tweaks that keep the idea; a new block, number, unit or view is proposed in the chat first.
-   An approved block updates every board that embeds its predecessor in the same change.
-8. **Record** a confirmed preference in the preferences file and a page's decisions in its decisions file. Every
-   message that shows or changes a canvas carries its path.
+7. **After approval,** a tweak that keeps a Locked board's form is Discretion, recorded there; a new block, number,
+   unit or view is proposed in the chat first, and nothing Locked changes until the owner agrees. An approved block
+   updates every board that embeds its predecessor in the same change.
+8. **Record** a confirmed preference in the preferences file and a page's decisions in its decisions file's Locked,
+   Deferred or Discretion section. Every message that shows or changes a canvas carries its path.
 
 ## Done when
 

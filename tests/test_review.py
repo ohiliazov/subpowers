@@ -255,7 +255,7 @@ def test_more_questions_than_the_profile_allows_blocks_without_judging(repo: Pat
     result = stop(repo, rounds(tmp_path, "".join(question(n) for n in (1, 2, 3))), judge(tmp_path, {"ok": True}))
 
     assert result.returncode == 2
-    assert "3 questions" in result.stderr
+    assert "3 questions in one message" in result.stderr
     assert not (tmp_path / "seen.txt").exists()
 
 

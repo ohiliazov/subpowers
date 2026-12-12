@@ -148,7 +148,7 @@ def round_problems(said: str, limit: int) -> list[str]:
     asked = re.split(r"(?m)^(?=❓)", said)[1:]
     problems = []
     if len(asked) > limit:
-        problems.append(f"{len(asked)} questions in one round; the profile allows {limit}")
+        problems.append(f"{len(asked)} questions in one message; the profile allows {limit}")
     for block in asked:
         if not re.search(r"(?m)^➡️", block):
             label = re.match(r"❓\s*\*\*(Q\d+)\*\*", block)
@@ -194,7 +194,7 @@ def main() -> int:
     current = read_turn(transcript) if transcript.is_file() else Turn()
     if problems := round_problems(current.said, question_limit(root)):
         return block(
-            agy, "subpowers review: the question round is malformed; resend it fixed\n- " + "\n- ".join(problems)
+            agy, "subpowers review: the questions are malformed; resend them fixed\n- " + "\n- ".join(problems)
         )
     listed_items = items(root) if root else None
     turn = current.turn

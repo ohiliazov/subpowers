@@ -125,7 +125,7 @@ def test_plain_reply_leaves_out_the_adhd_shape(tmp_path: Path) -> None:
     assert CORE in added
     assert ADHD not in added
     assert "Write replies in English." in added
-    assert "at most 3 per round" in added
+    assert "at most 3 per message" in added
 
 
 def test_settings_render_into_the_core(tmp_path: Path) -> None:
@@ -137,7 +137,7 @@ def test_settings_render_into_the_core(tmp_path: Path) -> None:
     assert ADHD in added
     assert "single-line `bash` block" in added
     assert "Write replies in Ukrainian." in added
-    assert "at most 2 per round" in added
+    assert "at most 2 per message" in added
 
 
 def test_home_profile_applies_outside_subpowers_repos(tmp_path: Path) -> None:
