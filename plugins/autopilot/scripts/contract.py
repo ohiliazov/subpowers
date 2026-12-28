@@ -137,16 +137,16 @@ def stops(stop):
 
 
 def summary(contract):
+    """What the owner agrees to, one line each: a permission prompt folds what is longer than ten lines."""
     source = contract["source"]
     allowed = [PERMISSIONS[name] for name in contract["allowed"]]
+    place = source["kind"] + (f" ({source['location']})" if source["location"] else "")
     lines = [
         f"Goal: {contract['goal']}",
-        f"Job: {contract['job']}",
-        f"Work from: {source['kind']}" + (f" ({source['location']})" if source["location"] else ""),
-        "Checks before anything lands: " + "; ".join(f"`{check}`" for check in contract["checks"]),
-        f"Finished work goes to: the local branch `{contract['base']}`",
+        f"Job: {contract['job']}, with work from: {place}",
         "May also: " + ("; ".join(allowed) if allowed else "nothing leaves this computer"),
-        "Stops when any of these is true:",
-        *(f"- {line}" for line in stops(contract["stop"])),
+        f"Stops when: {'; or '.join(stops(contract['stop']))}",
+        f"Finished work goes to: the local branch `{contract['base']}`",
+        "Checks before anything lands: " + "; ".join(f"`{check}`" for check in contract["checks"]),
     ]
     return "\n".join(lines)

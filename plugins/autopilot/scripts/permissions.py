@@ -202,7 +202,7 @@ def approval(payload, found):
     if run.draft is None or len(digest) != 12 or not terms.digest(run.draft).startswith(digest):
         return "deny", "This is not the saved contract. Draft it again and use the number that prints."
     state.show(session, run.root, digest)
-    return "ask", f"Start this autopilot run? It works without asking you again.\n\n{terms.summary(run.draft)}"
+    return "ask", f"Start this autopilot run? It works without asking you again.\n{terms.summary(run.draft)}"
 
 
 def of_this_plugin(payload, command):

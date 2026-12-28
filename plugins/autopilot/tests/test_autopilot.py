@@ -421,3 +421,10 @@ def test_a_released_run_can_be_resumed_at_once(started):
     assert "interrupted" in started("status")
     started("resume", "--session", "s2")
     assert started.run["session"] == "s2" and started.run["released"] is None
+
+
+def test_the_last_step_says_when_the_report_comes(started):
+    started("source", "empty")
+    said = started("decide")
+    assert "End your turn" in said and "report" in said and not (started.folder / "reports").exists()
+    assert "report" in started("next", ok=False)

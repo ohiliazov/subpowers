@@ -495,3 +495,14 @@ def test_every_hook_runs_as_its_own_process(started):
             env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT)},
         )
         assert (done.returncode, done.stdout, done.stderr) == (0, "", ""), command
+
+
+def test_the_approval_fits_where_claude_code_shows_it(pilot, draft):
+    """The prompt shows ten lines and folds the rest, and the owner has to see all they agree to."""
+    stops = {"goal_check": "make goal", "max_items": 9, "max_hours": 6}
+    digest = pilot.draft({**draft, "allowed": ["push", "pull-request", "jira-update"], "stop": stops})
+    found = ask(pilot.repo, "Bash", {"command": f"python3 /x/autopilot.py approve {digest} --session s1"})
+    shown = found["permissionDecisionReason"]
+    assert len(shown.splitlines()) <= 8
+    for part in ("make goal", "9 items", "6 hours", "no work is left", "in a row", "waits for you", "Jira", "`main`"):
+        assert part in shown

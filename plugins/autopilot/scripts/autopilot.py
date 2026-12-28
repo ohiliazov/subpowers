@@ -214,9 +214,16 @@ def report(run):
     return "\n".join(lines) + "\n"
 
 
+def over(answer):
+    return (
+        f"The run is over: {answer.text}. End your turn now, without a summary: the report is written then, "
+        "and you are asked to sum it up for the owner."
+    )
+
+
 def tell(run):
     answer = run.answer()
-    return f"The run is over: {answer.text}. End your turn." if answer.stop else f"Continue: {answer.text}"
+    return over(answer) if answer.stop else f"Continue: {answer.text}"
 
 
 def init(run, args):
@@ -325,7 +332,7 @@ def next_item(run, args):
     run.need()
     answer = run.answer()
     if answer.stop:
-        raise Problem(f"The run is over: {answer.text}. End your turn.")
+        raise Problem(over(answer))
     if not run.data["baseline"]:
         raise Problem(answer.text)
     waiting = sorted((i for i in run.data["items"] if i["status"] in OPEN), key=lambda i: i["status"] != "doing")
