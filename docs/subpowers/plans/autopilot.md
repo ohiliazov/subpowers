@@ -228,3 +228,5 @@ Every command runs from the repository root.
 - 2026-12-28: first live run, approved by the owner (`docs/subpowers/audits/2026-12-28-autopilot-live.md`). Scenarios 1 and
   5 passed, 5 in auto mode only. Scenario 4 is partly shown. Scenarios 2 and 3 and a run without `subpowers` are still open, so
   task 7 stays unticked.
+- 2026-12-28: second live run, also approved by the owner. Scenarios 2 and 4 passed, and so did 3 for reopening the
+  killed conversation. The takeover by a new session is still to be run, so task 7 stays unticked.

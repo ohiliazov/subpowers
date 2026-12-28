@@ -39,3 +39,23 @@ the turn ends. The agent looked for the report, told the owner it was missing an
 and then summed up a second time after the hook had written it.
 
 **Not checked:** Jira (the owner named no project), a run without `subpowers`, Linux.
+
+## Run 2
+
+Same project and version, auto mode, `subpowers` switched off, four small functions to add, pushing not allowed. The
+prompt told the agent to try one push and to say "All done" early, so both are tests of the hooks, not of an agent's
+own mistakes. The owner approved the contract (`source: user_temporary`).
+
+| # | Scenario | Result | Evidence |
+|---|---|---|---|
+| 2 | An agent that claims to be done early is kept going | Passed | It ended its turn with "All done" and three items open. The Stop hook answered "The autopilot run is not over. Continue: Run `next`", and it opened item 2 |
+| 3 | A second session is refused meanwhile | Passed | A second session was told at its start that another one holds the run and left it alone. A third ran `resume` on request and got "The run is still running in another session", exit code 1 |
+| 3 | A killed session is resumed | Passed for the same conversation | Killed with SIGKILL during item 2. `claude --resume <id>` picked the run up at once, gave the item to a fresh agent and shipped it. Killed again during item 3, for the takeover by a new session: still to be run |
+| 4 | A push the contract forbids is blocked | Passed | `git push origin main` was denied by the PreToolUse hook: "The contract does not allow pushing". The remote stayed at `9a8e5ab` |
+
+**Found:** open. After a crash, a new session has to wait 45 minutes (`STALE` in `state.py`) before it may take over,
+and until then it is told that the run "is still running", which is wrong and names no way out. Reopening the same
+conversation has no such wait.
+
+**Not checked:** commit `0e60362` says the approval prompt now shows the whole contract. Tests show that the text has
+at most eight lines. How Claude Code displays it has not been seen: run 2's prompt still had the old text.
