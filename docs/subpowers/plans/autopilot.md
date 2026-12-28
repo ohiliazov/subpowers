@@ -225,3 +225,6 @@ Every command runs from the repository root.
 - 2026-12-28: the review found 20 problems, all fixed (`docs/subpowers/audits/2026-12-28-autopilot-review.md`). It added
   `shell.py`, `outward.py`, a `SessionEnd` hook (`goodbye.py`), and `base` in the contract. Checks and the goal now run
   in a worktree outside the checkout.
+- 2026-12-28: first live run, approved by the owner (`docs/subpowers/audits/2026-12-28-autopilot-live.md`). Scenarios 1 and
+  5 passed, 5 in auto mode only. Scenario 4 is partly shown. Scenarios 2 and 3 and a run without `subpowers` are still open, so
+  task 7 stays unticked.
