@@ -7,53 +7,36 @@ import sys
 from pathlib import Path
 
 from common import (
+    FOLDER,
+    OLD_PROFILE,
     PROFILE,
     SETTINGS,
     contract,
-    has_contract,
+    git,
     is_agy,
+    main_checkout,
+    prepare,
     profile_value,
     render_core,
     repo_root,
 )
 from guard import stray_warning
 
-PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 DECISIONS = (Path("docs/decisions"), Path("docs/subpowers/decisions"))
 MIGRATED = {**SETTINGS, "reply": "adhd"}
+TITLE = re.compile(r"^# +(.+?)\s*$", re.MULTILINE)
+TITLE_LENGTH = 100
 
 
-def manifest_version() -> str:
-    for path in (PLUGIN_ROOT / "plugin.json", PLUGIN_ROOT / ".claude-plugin" / "plugin.json"):
-        if path.is_file():
-            return json.loads(path.read_text())["version"]
-    return "0.0.0"
-
-
-def version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in re.findall(r"\d+", text))
-
-
-def read(path: Path) -> str:
-    return path.read_text() if path.is_file() else ""
-
-
-def ask(pilot: str | None, running: str) -> str:
-    if pilot:
-        return (
-            f"subpowers updated to {running}: before anything else, ask the user whether `{pilot}` still pilots this "
-            f"work; a `keep` reply confirms it, any other answer replaces the pilot line. Then set the plugin line of "
-            f"{PROFILE} to plugin: {running} and leave its other lines as they are. This write is allowed in "
-            "read-only skills and in any message kind. Then carry on with the request."
-        )
-    lines = ", ".join(f"{key}: {value}" for key, value in SETTINGS.items())
-    return (
-        f"subpowers {running}: before anything else, ask the user for a name, handle or email (any one) to record "
-        f"who pilots this work; unattended, use `unknown (unattended)`. Add {PROFILE} to .gitignore. Then write "
-        f"{PROFILE} with one line each, no backticks: pilot: <value>, plugin: {running}, {lines}. This write is "
-        "allowed in read-only skills and in any message kind. Then carry on with the request. Every subpowers "
-        "artifact copies the pilot into its `pilot` field."
-    )
+def move_profile(main: Path) -> None:
+    """Before 6.0 the settings were in `docs/subpowers/`. A copy that git tracks is the owner's to delete."""
+    old, new = main / OLD_PROFILE, main / PROFILE
+    if new.exists() or not old.is_file():
+        return
+    prepare(main)
+    new.write_text(old.read_text())
+    if not git(main, "ls-files", "--", str(OLD_PROFILE)):
+        old.unlink()
 
 
 def fill_settings(path: Path) -> list[str]:
@@ -71,8 +54,22 @@ def settings_note(added: list[str]) -> str:
     )
 
 
-def decision_context(root: Path) -> str | None:
-    sources = []
+def work_context(main: Path) -> str:
+    folder = main / FOLDER
+    text = f"Subpowers files of this repo: `{folder}/`."
+    active = folder / "active.md"
+    if active.is_file():
+        title = TITLE.search(active.read_text(errors="replace"))
+        named = f" ({title.group(1)[:TITLE_LENGTH]})" if title else ""
+        text += f" Work is under way in `active.md`{named}: read it before starting or continuing work."
+    if (folder / "backlog.md").is_file():
+        text += " `backlog.md` holds what the owner has in mind."
+    return text
+
+
+def decision_context(root: Path, main: Path) -> str | None:
+    private = main / FOLDER / "decisions"
+    sources = [private] if private.is_dir() else []
     for folder in DECISIONS:
         index = folder / "README.md"
         if (root / index).is_file():
@@ -96,15 +93,13 @@ def main() -> int:
         return 0
     root = repo_root(payload)
     messages: list[str] = []
-    if root is not None and (has_contract(root) or (root / "docs" / "subpowers").is_dir()):
-        running = manifest_version()
-        if (root / PROFILE).is_file() and (added := fill_settings(root / PROFILE)):
+    if root is not None:
+        main = main_checkout(root)
+        move_profile(main)
+        if (main / PROFILE).is_file() and (added := fill_settings(main / PROFILE)):
             messages.append(settings_note(added))
-        profile = read(root / PROFILE)
-        pilot = profile_value(profile, "pilot")
-        if not (pilot and version(profile_value(profile, "plugin") or "") >= version(running)):
-            messages.append(ask(pilot, running))
-        if decisions := decision_context(root):
+        messages.append(work_context(main))
+        if decisions := decision_context(root, main):
             messages.append(decisions)
     messages.insert(0, render_core(root))
     if agy:

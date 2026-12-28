@@ -9,8 +9,12 @@
 | `research` | one question, then one plan | findings with sources that were opened, what is still uncertain, and the plan they lead to |
 | `full-auto` | the best next improvement | see below |
 
-Plans, designs and research are files in the project, where it keeps such files, and land like code. They are proposals:
-write the choices the owner may want to overturn into the file, and log them.
+Plans, designs and research are proposals: write the choices the owner may want to overturn into the file, and log them.
+
+A design lands in the project like code. **A plan, or research with its plan, is committed only when the owner set the
+project up for it:** `dir:` under `## Plans` in `.claude/subpowers.md`, or a project rule that says where plans go. Then it
+goes there and is shipped. Otherwise the agent leaves it uncommitted in the worktree as `<slug>.md`, and
+`autopilot plan <item> <slug>.md` keeps it in `.subpowers/plans/`.
 
 `design`, `plan` and `research` never change the product's code.
 

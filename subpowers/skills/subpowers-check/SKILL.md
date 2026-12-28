@@ -2,7 +2,7 @@
 name: subpowers-check
 description: >
   Use before saying work is done, complete, fixed or ready, and
-  automatically once a plan's last task is ticked. Runs the real commands and
+  automatically once the active work's last task is ticked. Runs the real commands and
   holds the result against the agreed goal. Finds the repo's commands and
   sets up its contract the first time. Trigger on: "done", "complete",
   "finished", "should work", "ready for review", "set up subpowers", or
@@ -44,24 +44,20 @@ Goal: evidence that the agreed goal is met: the commands run, their output read,
 | "Matches design"    | Side by side with the design at its own widths; every difference fixed or approved.  |
 | "Ready for review"  | Tests, typechecks, linters and builds all pass.                                      |
 | "Plan complete"     | Same as above; ticked boxes are not evidence.                                        |
-| "Slice is green"    | With `suite_expected: red`: the slice's tests pass and every full-suite failure is a known-red one. |
-| "Meets the goal"    | The built result on real data reassessed against the spec's Goal; the user approves. |
+| "Meets the goal"    | The built result on real data reassessed against the agreed goal; the user approves. |
 | "Follows decisions" | Every written decision the change touches, checked rule by rule against the result.  |
 
 5. **Review completion against the goal.** Start from the approved goal, or the requested outcome when there is no
-   spec. For each acceptance criterion, cite the observed result or mark it unmet or unverified. A recommendation is
+   plan. For each acceptance criterion, cite the observed result or mark it unmet or unverified. A recommendation is
    reviewed against the user's real task: say what was observed, which benefit is still a hypothesis, and whether the
    evidence changes the recommendation. Opening a comparison proves access to it; claiming it improves a decision
-   needs a person using it to choose their next action. A full-suite claim is never made from a known-red slice.
+   needs a person using it to choose their next action.
 
 ## Done when
 
 - Every claim in the reply has its evidence from this session, with numbers.
 - A required outcome still missing keeps the task open, even when every command passes.
-- In a plan, ticked boxes carry the numbers (`- [x] Run tests: 35 passed; full suite 1037 passed`, not
-  `- [x] Run tests: passed`); a fully verified plan gets `status: complete` and `next_task: null` and is archived as
-  `subpowers-plan` §4 says.
-- Handed off: a plan task back to `subpowers-plan` for the next task, a failure to `subpowers-debug`, a finished
-  result to the user with its evidence.
-- Commit and push are left to the owner unless they ask for them. In Codex desktop, hand off through the built-in Git
-  controls with the intended file scope and a suggested commit message.
+- Finished active work is closed as `subpowers-plan` §5 says, and a finished backlog feature has its bullet deleted.
+- A failure goes to `subpowers-debug`; a finished result goes to the user with its evidence.
+- Commit and push are left to the owner unless they ask for them. In Codex desktop, point at the built-in Git controls
+  with the intended file scope and a suggested commit message.

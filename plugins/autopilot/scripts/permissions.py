@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import contract as terms
+import lists
 import outward
 import state
 from autopilot import Run
@@ -129,6 +130,8 @@ class Shell:
             return None
         if self.root / state.FOLDER in (path, *path.parents):
             return "The run's state changes only through autopilot.py. Read it with `status`."
+        if self.root / lists.FOLDER in (path, *path.parents):
+            return "The backlog and the plan change only through `ship` and `plan`. Put ideas on the `for-you` list."
         return "This file is in the owner's checkout. Change it in the item's worktree."
 
     def changed(self, words):

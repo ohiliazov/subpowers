@@ -1,7 +1,7 @@
 # Subpowers
 
 A workflow for coding agents that refuses to skip steps: **explore → spec → design → plan →
-implement → debug → check**. One rule per skill, and a hard line between "I think this works"
+implement → debug → check**. One rule per skill, one backlog, one plan at a time, and a hard line between "I think this works"
 and "I ran the command and read the output".
 
 Installable as a Claude Code plugin marketplace, so it follows you across machines and projects instead of living in one
@@ -41,9 +41,9 @@ To add a plugin, put it in `plugins/<name>/` and append an entry to
 | Skill                 | The Rule                                                   | Invoke when...                                                           |
 |:----------------------|:-----------------------------------------------------------|:-------------------------------------------------------------------------|
 | `subpowers-explore`   | Read-only. No writes, no code changes.                     | You need to know "how X works" without triggering code changes or plans. |
-| `subpowers-spec`      | Decisions first; grill new ideas; lock the *what*.         | A message brings a new idea, or "done" is still fuzzy.                   |
+| `subpowers-spec`      | Decisions first; grill new ideas; lock the *what*.         | The goal of an idea, or when it is done, is still fuzzy.                 |
 | `subpowers-design`    | Page first; approvals Locked; finish with approved only.   | A page or component needs drawing, or a canvas has comments to answer.    |
-| `subpowers-plan`      | Scope and sequence multi-file work in writing before code. | The change spans several files or systems.                               |
+| `subpowers-plan`      | One short plan, approved once, deleted when it is done.    | The change spans several files, or you want the next backlog feature.    |
 | `subpowers-implement` | Red → green → refactor, then review.                       | 1–2 files, purpose already clear.                                        |
 | `subpowers-debug`     | Expose the root cause before changing code. 3-strike limit. | A test fails or behavior is wrong and you don't know why.                |
 | `subpowers-check`     | Run the command, read the output, *then* make the claim.   | Before saying "done" — and automatically after a plan's last task.       |
@@ -58,11 +58,11 @@ every prompt, in any folder, whether or not a skill is loaded. Each skill adds o
 * **Challenge first:** a `new idea` is grilled in one pass of yes-default questions, the first being the approach (a
   recommendation, two alternatives, one unexpected). Only decisions that change what you get are asked; your answers
   are Locked as given, the agent's own choices are listed under Discretion, and a separate idea raised meanwhile is
-  Deferred. A `sidetrack` is named in one line with one question: finish first and park it as a suggestion, or switch
+  Deferred. A `sidetrack` is named in one line with one question: finish first and put it in the backlog, or switch
   now.
 * **Judgement:** the agent works out who uses the result and what they are trying to do, tests the premise against the
   strongest alternative, and says when it disagrees. Facts it looks up; decisions it asks; delegated choices it makes.
-* **Written decisions first:** rules files, the contract, `docs/subpowers/decisions/`, the design index and the plan
+* **Written decisions first:** rules files, the contract, the recorded decisions, the design index and the plan
   outrank your latest message. A conflicting message is quoted against the decision and grilled; urgency never
   suspends one. A Locked decision changes only by your word: no edit, tool or complaint reopens it.
 * **Production grade only, weaker options refused once:** shortcuts (stubs, fakes outside tests, hardcoded stand-ins,
@@ -70,7 +70,7 @@ every prompt, in any folder, whether or not a skill is loaded. Each skill adds o
   agent says once what is better and what it costs, builds it only when you repeat the request in your own words, and
   records that as a dated decision.
 
-They cross-reference each other deliberately to prevent AI scope-creep. The plan state-block schema lives only in
+They cross-reference each other deliberately to prevent AI scope-creep. The plan format lives only in
 `subpowers-plan`; the evidence bar lives only in `subpowers-check`; a project's own conventions live only in that
 project's contract (below).
 
@@ -90,10 +90,10 @@ copy [the template](subpowers/templates/subpowers.md), fill in what applies and 
 
 | Section                              | How the skills use it                                                                                          |
 |:-------------------------------------|:----------------------------------------------------------------------------------------------------------------|
-| `## Commands`                        | `test`, `test-one`, `typecheck`, `lint`, `build` — run verbatim by Check, Implement, and Debug. Optional `doc-outline` and `doc-section` let Plan read a plan's headings and one section at a time. |
+| `## Commands`                        | `test`, `test-one`, `typecheck`, `lint`, `build` — run verbatim by Check, Implement, and Debug. |
 | `## Guards`                          | Tool calls the PreToolUse hook denies, puts to the user or allows, ahead of the plugin's default guards.         |
 | `## Inspect`                         | Direct read-only state checks, strictly preferred over guessing or clicking through a UI.                       |
-| `## Plans`                           | `dir: none` keeps plan files off disk. Otherwise plans live in `docs/subpowers/plans/`, are found by a grep over their state blocks, read outline-first, and the archive stays closed unless asked. |
+| `## Plans`                           | `dir:` names a folder where finished plans are committed. Without it plans stay out of git.                     |
 | `## Evidence`                        | Extra claim → evidence rows that a standard green suite doesn't cover.                                          |
 | `## Project rules`                   | Checklist items, or `See <file> §<heading>` references to the rules where they already live — applied during Implement's self-review. |
 | `## Reindex / regeneration triggers` | Changes that demand an out-of-band step someone must be told about.                                             |
@@ -105,38 +105,37 @@ the next session that round-trip.
 This is the exact reason the skillset is portable. A hardcoded `docker compose exec db psql -d myapp` is not slightly
 wrong in a Go repo; it's an instruction that's actively corrupted. Commands live in the repo that owns them.
 
-## Artifacts
+## Your Backlog and the Work Under Way
 
-Everything the skills write lives under `docs/subpowers/`, defined once in `subpowers-plan` §2:
+Everything subpowers keeps for you is in `.subpowers/`, in the main checkout of the repo. Git ignores the folder, and
+sessions in linked worktrees use the same one.
 
-| Folder         | Holds                                                                  |
-|:---------------|:-----------------------------------------------------------------------|
-| `plans/`       | Specs and plans; finished ones move to `plans/archive/`.               |
-| `suggestions/` | One improvement per file: `open`, `accepted` or `rejected`.            |
-| `decisions/`   | Design taste and each page's Locked, Deferred and Discretion lists.    |
-| `design/`      | `index.md` (what the designs cover, primitives, icons) and every page canvas. |
-| `audits/`      | Review reports from implement's escalation and plan's phase close.     |
+| File | Holds |
+|:-----|:------|
+| `backlog.md` | The features you have in mind, one bullet each. The agent adds one only when you say so, and deletes it when the feature is finished. |
+| `active.md` | The one plan under way: goal, `## Done when`, `## Tasks` and `## Notes`. It is deleted when the work is finished. |
+| `plans/` | Plans that wait, each named under its bullet in the backlog. |
+| `decisions/`, `design/` | Your lasting decisions and the page canvases. A project that has them in `docs/subpowers/` keeps them there. |
+| `profile.md` | Your settings, below. |
 
-Every artifact opens with `kind`, `status`, `pilot` and `updated`. Suggestions come from review: duplication outside a
-diff, findings outside the task, phase-close findings, parked sidetracks. Nothing in one is acted on without your yes; an
-accepted one goes to implement when it is 1-2 files with a settled purpose and through spec otherwise, and the
-resulting work records it in `from`; a rejected one keeps its reason so it is not raised again.
+There are no handoff notes, status reports, suggestion files, audits or plan archives. Small changes write nothing at all.
 
-`pilot` names who drove the agent. It comes from `docs/subpowers/profile.md`, which is git-ignored: the profile hook
-(`UserPromptSubmit`) asks the agent to collect a name, handle or email on the first prompt in a repo without one. The
-same file holds a `plugin:` line with the version the pilot was confirmed with; when a newer plugin runs, the hook
-asks again and one `keep` confirms it. The same file holds three settings the hook renders into the core:
+**Plans are not committed** unless you ask for it: put `` - `dir:` docs/plans `` under `## Plans` in the contract, and each
+finished plan is saved in that folder with the work it describes.
+
+**With autopilot:** a run can take its work from the backlog or from `active.md`. When an item ships, the run deletes its
+bullet or ticks its task. See [autopilot](plugins/autopilot#your-backlog-and-the-plan-under-way).
+
+`profile.md` is optional and holds up to three lines:
 
 | Line | Values | Default |
 |:-----|:-------|:--------|
-| `reply:` | `adhd` adds [`hooks/reply-adhd.md`](subpowers/hooks/reply-adhd.md) (first line to act on, a state line, a last `Next:` line the user can act on at once); `plain` leaves it out | `plain` for a new pilot; a profile written before 4.0 gets `adhd`, the shape it had |
+| `reply:` | `adhd` adds [`hooks/reply-adhd.md`](subpowers/hooks/reply-adhd.md) (first line to act on, a state line, a last `Next:` line the user can act on at once); `plain` leaves it out | `plain` |
 | `language:` | the language replies are written in | `English` |
 | `questions:` | the most questions per message, 1–3 | `3` |
 
-Missing lines are added with their defaults and announced once. A repo without a profile reads
-`~/.config/subpowers/profile.md`, then the defaults. Designs are always local, one HTML file per page
-under `docs/subpowers/design/`, never a published Artifact. Subpowers data lives under `docs/subpowers/`;
-`.claude/subpowers.md` only says how the repo runs.
+A repo without one reads `~/.config/subpowers/profile.md`, then the defaults. In a file with some lines missing, they are
+added and announced once, with `reply: adhd`, the shape such files had before 4.0.
 
 ## Per-Project Overrides
 
@@ -155,8 +154,8 @@ checks stopped by a tool, run them in a git hook or in CI.
 Grilling only works if nothing is built before you answer. Before every `Edit`, `Write` or `NotebookEdit` call (and
 Antigravity's `edit_file` and `write_file`), `hooks/lock.py` reads the current turn from the transcript and denies a
 write inside the repo while no message kind has been stated yet, or while the stated kind is `new idea` or
-`sidetrack`. Writes outside the repo (the session scratchpad, memory), to `docs/subpowers/profile.md`, and the
-`.gitignore` line for it pass. The lock goes by the kind the agent states and does not check it against your
+`sidetrack`. Writes outside the repo (the session scratchpad, memory) and to `.subpowers/` pass. In a linked worktree it
+points a write to `.subpowers/` at the main checkout. The lock goes by the kind the agent states and does not check it against your
 message. A write through `Bash` (`sed -i`, a heredoc) is not locked.
 
 ## The Guard Hook
@@ -172,11 +171,20 @@ that guard for the session, and its later matches go through without a prompt. A
 
 The defaults hold in every repo, contract or not: no force-push, no whole-repo destructive git, no install and no
 read of a `.env` secrets file (`.env.example` excepted) without a prompt, and no shortcut marker (`TODO`, `FIXME`,
-`noqa`, `type: ignore`, `@ts-ignore`, a skipped test) added to a non-Markdown file without one. Unless `## Plans` says `dir: none`, they also
-keep `docs/subpowers/plans/archive` closed to reading unless the user approves (moving a finished plan into it, or
-excluding it from a search, needs no prompt). Use contract guards for the project's own rules a single tool call breaks; rules
+`noqa`, `type: ignore`, `@ts-ignore`, a skipped test) added to a non-Markdown file without one. Use contract guards for the project's own rules a single tool call breaks; rules
 that need judgment belong under `## Project rules`. A `## Guards` bullet the hook cannot parse guards nothing, so the hook
 names it in a message once per session, as it does a guard on a tool the hook never sees.
+
+## Upgrading to 6.0
+
+* The backlog, the plan under way and your settings are in `.subpowers/`, which git ignores. Your profile moves there by
+  itself. `pilot:` and `plugin:` lines in it do nothing any more and can go.
+* `docs/subpowers/plans/`, `suggestions/` and `audits/` are no longer written, and nothing deletes them. Put what you
+  still want into `.subpowers/backlog.md`, rewrite an unfinished plan as `.subpowers/active.md`, then delete them.
+  `decisions/` and `design/` go on working where they are.
+* Finished plans are not committed. To have them committed, name the folder in the contract: `` - `dir:` docs/plans `` under
+  `## Plans`. `dir: none` still works and means the same as leaving the section out.
+* The guard on the plan archive and the contract's `doc-outline` and `doc-section` commands are gone.
 
 ## Upgrading to 5.0
 

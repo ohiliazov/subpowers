@@ -34,7 +34,8 @@ settle with the owner only what is theirs, in one message, with a recommendation
 their request already answers:
 
 - **Goal and job:** implement planned work, fix issues, design pages, plan, research into a plan, or full auto.
-- **Source:** Jira, a text file in or outside the repository, issues, existing plans, or its own findings.
+- **Source:** their backlog, the plan under way, Jira, a text file in or outside the repository, issues, existing plans,
+  or its own findings. When `.subpowers/active.md` or `.subpowers/backlog.md` has open work, recommend that, in this order.
 - **Stop:** a command that passes when the goal is met, no work left, a number of items, or hours. Recommend a limit for
   full auto. Two more always apply: several items in a row without a result, and nothing left but what waits for them.
 - **Beyond this computer:** nothing by default. They may allow pushing the default branch, pull requests or Jira updates.
@@ -56,7 +57,8 @@ autopilot draft <<'JSON'
 JSON
 ```
 
-`job`: implement, fix, design, plan, research, full-auto. `source.kind`: jira, file, issues, plans, findings.
+`job`: implement, fix, design, plan, research, full-auto. `source.kind`: backlog, active, jira, file, issues, plans,
+findings. `backlog` and `active` are `.subpowers/backlog.md` and `.subpowers/active.md` and take no location.
 `allowed`: push, pull-request, jira-update. Checks run in order on every item's commit, in a fresh worktree outside the
 project: nothing that is installed or ignored in the project is there, so a needed install comes first. `base` may name
 the local branch that finished work goes to. Without it the default branch is used, and `draft` shows which one that is.
@@ -74,7 +76,7 @@ owner might have decided otherwise. What only they can do goes to `autopilot for
 
 1. `autopilot baseline`, once. If the starting point fails its checks, fixing that becomes the first item.
 2. **Fill the list.** Read the source as `references/sources.md` says, and `autopilot add "<title>" --ref <ticket or
-   line>` what serves the goal, best first. An item is something one agent can finish and verify. Split what is larger.
+   line>` what serves the goal, best first. For `backlog` and `active`, `--ref` is the entry's first line, word for word. An item is something one agent can finish and verify. Split what is larger.
 3. `autopilot next` opens the item's worktree.
 4. **Give it to a fresh agent** (general-purpose) with the brief in `references/worker.md` filled in, and what
    `references/jobs.md` says about this job. One item at a time.
@@ -85,6 +87,8 @@ owner might have decided otherwise. What only they can do goes to `autopilot for
      minutes. Fix what fails in the worktree. If it names files that git ignores and that matter, move them to a place
      git keeps before you go on: closing the item deletes them.
    - `autopilot ship <item> --evidence "<what was seen working, and how>"` lands it.
+   - `autopilot plan <item> <file> --evidence "<why it can be carried out>"` closes an item with a plan that is not
+     committed, as `references/jobs.md` says. It needs no `check`.
    - `autopilot block <item> --needs "<what only the owner can do>"` or `autopilot fail <item> --reason "<why>"` keep its
      work on a branch.
 7. When the list is empty, read the source again. Add what is new, or say `autopilot source empty`. If it cannot be read,

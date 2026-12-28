@@ -8,7 +8,6 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent / "subpowers"
 PROFILE = PLUGIN / "hooks" / "profile.py"
-VERSION = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
 CORE = "## Message kind"
 ADHD = "### Reply shape"
 
@@ -27,12 +26,11 @@ def subpowered(repo: Path) -> None:
     (repo / ".claude" / "subpowers.md").write_text("# Contract\n")
 
 
-def piloted(repo: Path, version: str | None = None, extra: str = "") -> Path:
-    (repo / "docs" / "subpowers").mkdir(parents=True)
-    plugin = f"plugin: {version}\n" if version else ""
-    path = repo / "docs" / "subpowers" / "profile.md"
-    path.write_text(f"pilot: someone\n{plugin}{extra}")
-    return path
+def profiled(repo: Path, text: str, path: str = ".subpowers/profile.md") -> Path:
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+    return target
 
 
 SETTLED = "reply: plain\nlanguage: English\nquestions: 3\n"
@@ -42,57 +40,63 @@ def context(repo: Path) -> str:
     return json.loads(prompt(repo).stdout)["hookSpecificOutput"]["additionalContext"]
 
 
-def test_missing_profile_asks_for_the_pilot(tmp_path: Path) -> None:
+def test_a_repo_is_told_where_its_files_are_and_nothing_is_asked(tmp_path: Path) -> None:
     subpowered(tmp_path)
-
-    asked = context(tmp_path).rsplit("\n\n", 1)[-1]
-
-    assert "docs/subpowers/profile.md" in asked
-    assert "name, handle or email" in asked
-    assert ".gitignore" in asked
-    assert "unknown (unattended)" in asked
-    assert f"plugin: {VERSION}" in asked
-    assert "reply: plain" in asked
-    assert "language: English" in asked
-    assert "questions: 3" in asked
-    assert "`plugin:`" not in asked
-    assert "settings.md" not in asked
-    assert "design" not in asked
-
-
-def test_older_recorded_version_reasks_with_current_answers(tmp_path: Path) -> None:
-    subpowered(tmp_path)
-    piloted(tmp_path, "0.1.0")
-
-    asked = context(tmp_path)
-
-    assert "someone" in asked
-    assert "keep" in asked
-    assert f"plugin: {VERSION}" in asked
-
-
-def test_profile_without_version_reasks(tmp_path: Path) -> None:
-    subpowered(tmp_path)
-    piloted(tmp_path)
-
-    assert "someone" in context(tmp_path)
-
-
-def test_current_version_adds_only_the_core(tmp_path: Path) -> None:
-    subpowered(tmp_path)
-    piloted(tmp_path, VERSION, SETTLED)
 
     added = context(tmp_path)
 
     assert added.startswith("# Subpowers core rules")
-    assert "someone" not in added
+    assert added.endswith(f"Subpowers files of this repo: `{tmp_path.resolve()}/.subpowers/`.")
+    assert not (tmp_path / ".subpowers").exists()
 
 
-def test_newer_recorded_version_adds_only_the_core(tmp_path: Path) -> None:
+def test_work_under_way_is_named(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path, "999.0.0", SETTLED)
+    profiled(tmp_path, "# Badges on the profile\n\nStatus: draft\n", ".subpowers/active.md")
+    profiled(tmp_path, "- Dark mode\n", ".subpowers/backlog.md")
 
-    assert context(tmp_path).startswith("# Subpowers core rules")
+    added = context(tmp_path)
+
+    assert "`active.md` (Badges on the profile)" in added
+    assert "`backlog.md`" in added.rsplit("\n\n", 1)[-1]
+    assert "Dark mode" not in added
+
+
+def test_a_linked_worktree_is_pointed_at_the_main_checkout(tmp_path: Path) -> None:
+    repo, linked = tmp_path / "repo", tmp_path / "linked"
+    repo.mkdir()
+    subpowered(repo)
+    author = ["-c", "user.name=T", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", *author, "commit", "-q", "--allow-empty", "-m", "Start"], cwd=repo, check=True)
+    subprocess.run(["git", "worktree", "add", "-q", str(linked)], cwd=repo, check=True)
+    profiled(repo, "reply: plain\nlanguage: Ukrainian\nquestions: 2\n")
+
+    added = context(linked)
+
+    assert f"`{repo.resolve()}/.subpowers/`" in added
+    assert "Write replies in Ukrainian." in added
+
+
+def test_an_older_profile_moves_and_keeps_its_settings(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    old = profiled(tmp_path, "pilot: someone\n" + SETTLED, "docs/subpowers/profile.md")
+
+    context(tmp_path)
+
+    assert not old.exists()
+    assert (tmp_path / ".subpowers" / "profile.md").read_text() == "pilot: someone\n" + SETTLED
+    assert (tmp_path / ".subpowers" / ".gitignore").read_text() == "*\n"
+
+
+def test_an_older_profile_that_git_tracks_is_not_deleted(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    old = profiled(tmp_path, SETTLED, "docs/subpowers/profile.md")
+    subprocess.run(["git", "add", str(old)], cwd=tmp_path, check=True)
+
+    context(tmp_path)
+
+    assert old.exists()
+    assert (tmp_path / ".subpowers" / "profile.md").exists()
 
 
 def test_repo_without_subpowers_adds_only_the_core(tmp_path: Path) -> None:
@@ -107,18 +111,18 @@ def test_outside_a_repo_adds_only_the_core(tmp_path: Path) -> None:
 
 def test_profile_without_settings_keeps_the_earlier_reply_shape(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    path = piloted(tmp_path, VERSION)
+    path = profiled(tmp_path, "language: English\n")
 
     added = context(tmp_path)
 
-    assert path.read_text() == f"pilot: someone\nplugin: {VERSION}\nreply: adhd\nlanguage: English\nquestions: 3\n"
+    assert path.read_text() == "language: English\nreply: adhd\nquestions: 3\n"
     assert ADHD in added
-    assert "reply, language and questions" in added
+    assert "that reply, language and questions" in added
 
 
 def test_plain_reply_leaves_out_the_adhd_shape(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path, VERSION, SETTLED)
+    profiled(tmp_path, SETTLED)
 
     added = context(tmp_path)
 
@@ -130,7 +134,7 @@ def test_plain_reply_leaves_out_the_adhd_shape(tmp_path: Path) -> None:
 
 def test_settings_render_into_the_core(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path, VERSION, "reply: adhd\nlanguage: Ukrainian\nquestions: 2\n")
+    profiled(tmp_path, "reply: adhd\nlanguage: Ukrainian\nquestions: 2\n")
 
     added = context(tmp_path)
 
@@ -149,11 +153,18 @@ def test_home_profile_applies_outside_subpowers_repos(tmp_path: Path) -> None:
 
 def test_decision_folders_are_pointed_at_without_restating_the_rule(tmp_path: Path) -> None:
     subpowered(tmp_path)
-    piloted(tmp_path, VERSION, SETTLED)
-    (tmp_path / "docs" / "decisions").mkdir()
+    profiled(tmp_path, SETTLED)
+    (tmp_path / "docs" / "decisions").mkdir(parents=True)
     (tmp_path / "docs" / "decisions" / "README.md").write_text("# Decisions\n")
 
     added = context(tmp_path)
 
     assert "This repo's written decisions: `docs/decisions/README.md`." in added
     assert "Step 2" not in added
+
+
+def test_the_private_decisions_are_pointed_at(tmp_path: Path) -> None:
+    subpowered(tmp_path)
+    profiled(tmp_path, "# Colours\n", ".subpowers/decisions/colours.md")
+
+    assert f"This repo's written decisions: `{tmp_path.resolve()}/.subpowers/decisions`." in context(tmp_path)

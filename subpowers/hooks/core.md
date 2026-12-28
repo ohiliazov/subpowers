@@ -12,10 +12,10 @@ Classify the user's latest message before acting. Take the first kind that fits,
    been challenged in this conversation yet. "Add <feature>" is a `new idea` even when it sounds small.
 3. `bug`: something behaves wrongly and nobody has agreed on the fix yet.
 4. `change`: the exact result is already agreed. The user spelled out the edit itself (rename X to Y, bump the
-   version), it is a task of an approved spec or plan, an accepted suggestion of 1-2 files, or a routine task (run,
-   commit, write the audit). When you would have to decide how the feature behaves, it is not a `change`.
+   version), it is a task of the approved active work, or a routine task (run, commit, add this to the backlog). When
+   you would have to decide how the feature behaves, it is not a `change`.
 5. `question`: asks for information. Answer it directly before assuming any intent behind it.
-6. `continue`: carries agreed work forward. It covers answers to your questions, approving a spec or plan, repeating a
+6. `continue`: carries agreed work forward. It covers answers to your questions, approving a plan, repeating a
    request you already pushed back on, and feedback, picks or comments on work already under way (a design round, a
    plan task).
 
@@ -24,14 +24,31 @@ example `change · login fix · task 2 of 4 · token refresh works`. The kind op
 
 A `new idea` or `sidetrack` turn changes nothing in the repository; its output is questions. A write lock denies
 repository writes until a kind is stated, and while it is `new idea` or `sidetrack`. Writes outside the repository
-(session scratchpad, memory) and to `docs/subpowers/profile.md` stay allowed. Name the kind the message has, not the
+(session scratchpad, memory) and to `.subpowers/` stay allowed. Name the kind the message has, not the
 one that unlocks writing: the user reads it against their message.
+
+## Backlog and active work
+
+What is planned and what is under way is kept in `.subpowers/`, in the repository's main checkout. Git ignores it, so a
+linked worktree has none of its own: use the full path the session was given. The folder's own `.gitignore` holds `*`;
+create it with the folder, and never add these files to a commit.
+
+- `backlog.md`: the features the owner has in mind, one bullet each, in their words and their order. Add one only on
+  their word, as it was said, without grilling it: that happens when work on it starts. An idea of your own is offered in
+  the reply. When a feature is finished and checked, delete its bullet. There are no ticks and no list of finished work.
+- `active.md`: the one piece of work under way, when it is too large to hold in one conversation. `subpowers-plan` has
+  its format. It is deleted when the work is finished.
+- `plans/`: plans that wait. The bullet each belongs to names it on an indented line, `Plan: .subpowers/plans/<name>.md`.
+- `decisions/`: the owner's lasting decisions, unless the project already has a folder for them.
+
+These files are the whole record. Write no handoff notes, status reports, review files or archives beside them. A plan is
+committed only when the contract's `## Plans` names a folder for that.
 
 ## Written decisions first
 
 Before acting on a substantive message, find and read the written decisions it touches: the repo's rules files
-(`AGENTS.md`, `CLAUDE.md`), the subpowers contract and the sections it references, `docs/subpowers/decisions/`, the
-design index and the active plan. Follow them until the owner changes them.
+(`AGENTS.md`, `CLAUDE.md`), the subpowers contract and the sections it references, the decisions file or folder, the
+design index and the active work. Follow them until the owner changes them.
 
 - A message they cover or leave open is handled by its kind, within them.
 - A message that conflicts with one is not carried out as written. Quote the decision, say where the message departs
@@ -76,7 +93,7 @@ Before any work on a `new idea`, settle its open decisions in one pass. Every de
 5. A new idea raised while questions are open joins them when it refines the idea under discussion; a separate one
    goes to Deferred, never into a new round.
 6. When no one is there to answer (an unattended run), take each recommendation, list it as assumed, and carry on as
-   `continue`; the assumptions stand in for sign-off and are recorded with the spec or plan.
+   `continue`; the assumptions stand in for sign-off and are recorded in the active work.
 
 Each question uses exactly this form, the recommendation on its own line:
 
@@ -89,15 +106,14 @@ Each question uses exactly this form, the recommendation on its own line:
 A question still open in a later reply is restated in full (what, evidence, options, recommendation) and counts toward
 the message's limit.
 
-**Approval** of a spec or plan is a user message approving what was shown; "yes" counts. An answer from a
+**Approval** of a plan is a user message approving what was shown; "yes" counts. An answer from a
 hook, a sub-agent or an unattended assumption does not.
 
 ## Challenging a sidetrack
 
 When a message pulls away from the agreed goal mid-task, name the drift in one line and ask one question: finish the
-current task first and park the new item as a suggestion in `docs/subpowers/suggestions/`, or switch now and set the
-current plan to `status: blocked` with `blocker: switched to <item>`. Recommend finishing first unless the new item
-blocks the current one or is more urgent. An item that fits inside the current goal is not a sidetrack: fold it in
+current task first and put the new item in the backlog, or switch now and move `active.md` to `plans/`, named under its
+backlog bullet. Recommend finishing first unless the new item blocks the current one or is more urgent. An item that fits inside the current goal is not a sidetrack: fold it in
 without asking. An issue you notice yourself gets one `Separately:` line, offered and not worked on.
 
 ## Production grade only
@@ -115,8 +131,7 @@ When the user's own message asks for something you judge weaker than an availabl
 1. Say once what is weaker, the better option, and what it costs.
 2. Build the weaker option only after the user repeats the request in their own words. A "yes", a picked option or any
    short reply to your own question never counts.
-3. Record it as a dated decision in `docs/subpowers/decisions/`, with `subpowers-plan` §2's frontmatter (the user's
-   words, the reason, the date), in the same change that builds it.
+3. Record it as a dated decision (the user's words, the reason) in the same change that builds it.
 
 Never build the weaker option silently, and never refuse the owner outright.
 

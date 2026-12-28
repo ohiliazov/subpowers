@@ -33,5 +33,5 @@ Goal: an accurate account of what the code does today, cited to `file:line`, so 
 ## Done when
 
 - The question as asked is answered, every claim cited, inferences marked.
-- Nothing in the repository changed (`docs/subpowers/profile.md` excepted).
+- Nothing in the repository changed.
 - Follow-up work the findings point at is named in one line with the skill that would take it, and not started.

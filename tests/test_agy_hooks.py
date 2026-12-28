@@ -141,17 +141,17 @@ def test_agy_guard_maps_tools_and_formats_protojson(tmp_path: Path) -> None:
     )
     assert json.loads(again.stdout)["decision"] == "allow"
 
-    archive_ask = run_hook(
+    secret_ask = run_hook(
         GUARD,
         {
             "cwd": str(repo),
             "hookEventName": "PreToolUse",
             "conversationId": "c1",
-            "toolCall": {"name": "grep_search", "args": {"SearchPath": "docs/subpowers/plans/archive", "Query": "x"}},
+            "toolCall": {"name": "grep_search", "args": {"SearchPath": "backend/.env", "Query": "x"}},
         },
         env,
     )
-    assert json.loads(archive_ask.stdout)["decision"] == "ask"
+    assert json.loads(secret_ask.stdout)["decision"] == "ask"
 
 
 def test_agy_profile_runs_only_on_first_invocation(tmp_path: Path) -> None:
@@ -174,7 +174,7 @@ def test_agy_profile_runs_only_on_first_invocation(tmp_path: Path) -> None:
     assert first.returncode == 0
     data = json.loads(first.stdout)
     injected = data["injectSteps"][0]["systemMessage"]["systemMessage"]
-    assert "docs/subpowers/profile.md" in injected
+    assert f"{repo.resolve()}/.subpowers/" in injected
     assert "Not a valid guard bullet." in injected
     assert data["terminationBehavior"] == ""
 

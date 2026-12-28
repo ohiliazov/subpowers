@@ -24,8 +24,6 @@ change; a raw command pasted into this file silently goes stale.
 | `lint` | `<linter/formatter check>` | |
 | `build` | `<production build>` | |
 | `run` | `<start the app locally>` | |
-| `doc-outline` | `<print a doc's headings with line numbers, <file> placeholder>` | Read before any plan or long doc; omit to fall back to `grep -n '^#'` |
-| `doc-section` | `<print one section of a doc, <file> "<heading>" placeholders>` | Reads one plan section instead of the whole file |
 
 Add a row for any check that is **load-bearing but not implied** by the others —
 a build step that catches what the typechecker can't, a migration check, a
@@ -46,8 +44,8 @@ blocks the call and hands the agent the reason, `ask` puts it to the user,
 The hook sees only `Bash`, `Read`, `Grep`, `Glob`, `Edit`, `Write` and
 `NotebookEdit` calls; a guard on another tool guards nothing and is named in a
 warning. These run before the plugin's default guards (`hooks/guards.md`:
-force-push, whole-repo destructive git, installs, reading `.env` secrets, the
-plan archive, shortcut markers added to code), so an `allow` here overrides a
+force-push, whole-repo destructive git, installs, reading `.env` secrets,
+shortcut markers added to code), so an `allow` here overrides a
 default. An unfilled `<...>`
 bullet is skipped. Every other bullet here must be a guard: one the hook cannot
 read guards nothing, and the hook names it once per session. A rule that needs
@@ -70,10 +68,12 @@ clicking through a UI or guessing. Fill in the ones that exist here.
 
 ## Plans
 
-Every subpowers artifact lives under `docs/subpowers/` (plans, suggestions,
-decisions, audits; see `subpowers-plan` §2). To keep plan files off disk, make
-`dir: none` the one bullet here; plans then stay in the conversation and the
-handoff record is off. Without that bullet plans are written as usual.
+Plans stay in `.subpowers/`, which git ignores, and a finished one is deleted.
+Keep this section only to have finished plans committed: `dir:` is the folder
+they are saved in, together with the work they describe. `none` is the same as
+leaving the section out.
+
+- `dir:` `<folder, such as docs/plans>`
 
 ## Evidence
 

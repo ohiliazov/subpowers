@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from common import PROFILE, WRITES, is_agy, repo_root, said, written
+from common import FOLDER, WRITES, is_agy, main_checkout, prepare, repo_root, said, written
 
 KIND = re.compile(r"(?mi)^[\s*_`>]*(new idea|sidetrack|change|bug|question|continue)[\s*_`]*·")
 LOCKED = ("new idea", "sidetrack")
@@ -17,15 +17,18 @@ def stated_kind(text: str) -> str | None:
     return found[-1].lower() if found else None
 
 
-def exempt(tool: str, inputs: dict, root: Path) -> bool:
-    raw, added = written(tool, inputs)
-    if not raw:
-        return True
-    path = Path(raw) if Path(raw).is_absolute() else root / raw
-    path = path.resolve()
-    if root not in path.parents or path == (root / PROFILE).resolve():
-        return True
-    return path == (root / ".gitignore").resolve() and str(PROFILE) in added
+def target(tool: str, inputs: dict, root: Path) -> Path | None:
+    raw, _ = written(tool, inputs)
+    return (root / raw).resolve() if raw else None
+
+
+def misplaced(path: Path, root: Path, main: Path) -> str | None:
+    if root == main or root / FOLDER not in path.parents:
+        return None
+    return (
+        f"subpowers lock: this is a linked worktree, and what is written here goes when it does. The backlog and the "
+        f"active work are in {main / FOLDER}."
+    )
 
 
 def reason(kind: str | None) -> str | None:
@@ -37,7 +40,7 @@ def reason(kind: str | None) -> str | None:
     if kind in LOCKED:
         return (
             f"subpowers lock: this is a `{kind}` turn, which writes nothing in the repository. Ask the questions and "
-            "wait for the user's answer; the session scratchpad stays writable."
+            "wait for the user's answer; the session scratchpad and .subpowers/ stay writable."
         )
     return None
 
@@ -59,7 +62,18 @@ def main() -> int:
     tool = call.get("name", "") if agy else payload.get("tool_name", "")
     inputs = (call.get("args") if agy else payload.get("tool_input")) or {}
     transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
-    if root is None or tool not in WRITES or not transcript.is_file() or exempt(tool, inputs, root.resolve()):
+    if root is None or tool not in WRITES:
+        return respond(agy, None)
+    root, main = root.resolve(), main_checkout(root).resolve()
+    path = target(tool, inputs, root)
+    if path is None:
+        return respond(agy, None)
+    if main / FOLDER in path.parents:
+        prepare(main)
+        return respond(agy, None)
+    if denial := misplaced(path, root, main):
+        return respond(agy, denial)
+    if root not in path.parents or not transcript.is_file():
         return respond(agy, None)
     text = said(transcript)
     if agy and not text.strip():

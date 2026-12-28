@@ -15,11 +15,14 @@ from datetime import datetime
 from pathlib import Path
 
 import contract as terms
+import lists
 import state
 import work
 from decide import OPEN, decide
 from state import Problem
 
+FINISHING = ("implement", "fix", "full-auto")  # jobs after which a feature is done; others only prepare it
+PLANNING = ("plan", "research")
 TRIES = 8  # times an item's checks may fail before it has to be given up
 KEYS = (
     "id",
@@ -146,6 +149,35 @@ class Run:
             kept = work.close_work(self.root, Path(item["worktree"]), item["branch"])
             item.update(note=f"{note} ({kept.text})", worktree="")
 
+    @property
+    def own_list(self):
+        """Which of the owner's lists the work comes from, or None."""
+        kind = self.contract["source"]["kind"]
+        return kind if kind in terms.OWN else None
+
+    @property
+    def finished_plan(self):
+        return self.folder / "reports" / f"{self.data['id']}-plan.md"
+
+    def settle(self):
+        """Take what shipped off the owner's list, once every part of an entry has."""
+        if self.own_list is None:
+            return
+        left = [item for item in self.data["items"] if item["ref"] and not item.get("settled")]
+        for ref in dict.fromkeys(item["ref"] for item in left):
+            parts = [item for item in left if item["ref"] == ref]
+            if any(item["status"] != "shipped" for item in parts):
+                continue
+            for item in parts:
+                item["settled"] = True
+            if self.contract["job"] not in FINISHING:
+                continue
+            with self.told(f"Taking “{ref}” off {terms.OWN[self.own_list]}"):
+                if self.own_list == "backlog":
+                    lists.remove(self.root, ref, self.folder / "reports" / f"{self.data['id']}-plans")
+                elif lists.tick(self.root, ref):
+                    lists.finish_plan(self.root, self.finished_plan)
+
     @contextlib.contextmanager
     def told(self, doing):
         """A run has to be able to end, so what goes wrong while it does is put before the owner."""
@@ -170,6 +202,7 @@ class Run:
             if work.exists(self.root, work.LINE):
                 self.follow_owner()
                 work.land(self.root, self.data["base"])
+        self.settle()
         path = self.folder / "reports" / f"{self.data['id']}.md"
         self.data.update(status="stopped", stop_reason=reason, ended=time.time(), report=str(path))
         state.write_text(path, report(self))
@@ -195,6 +228,8 @@ def report(run):
     def entry(item):
         name = f"**{item['title']}**" + (f" ({item['ref']})" if item["ref"] else "")
         if item["status"] == "shipped":
+            if item.get("plan"):
+                return f"- {name}: {item['evidence']} Plan: `{item['plan']}`."
             return f"- {name}: {item['evidence']} Commit `{item['commit'][:10]}`, checks passed on it."
         return f"- {name}" + (f": {item['note']}" if item["note"] else ": not started")
 
@@ -223,6 +258,11 @@ def report(run):
         "",
         result,
         "",
+        *(
+            [f"**The plan is finished.** It was moved to `{run.finished_plan}`.", ""]
+            if run.finished_plan.exists()
+            else []
+        ),
         *part("Shipped", [entry(item) for item in groups["shipped"]]),
         *part("For you", [f"- {need}" for need in data["needs"]]),
         *part("Not finished", [entry(item) for item in unfinished + groups["blocked"] + groups["failed"]]),
@@ -258,6 +298,8 @@ def draft(run, args):
     full = terms.complete(data)
     if not work.exists(run.root, full["base"]):
         raise Problem(f"base: there is no local branch {full['base']}")
+    if full["source"]["kind"] in terms.OWN:
+        lists.ready(run.root, full["source"]["kind"])
     state.write(run.folder / "contract.json", full)
     return f"{terms.summary(full)}\n\nTo ask the owner for approval: approve {terms.digest(full)[:12]}"
 
@@ -335,9 +377,14 @@ def baseline(run, args):
 def add(run, args):
     run.need()
     title, ref = text_of(args.title, "The title"), line(args.ref)
+    if run.own_list:
+        ref = ref or title  # an entry may be split into several items, until one of them is given up or all are done
     for item in run.data["items"]:
-        if (ref and item["ref"] == ref) or item["title"].casefold() == title.casefold():
+        parts = run.own_list and item["status"] not in ("blocked", "failed") and not item.get("settled")
+        if (ref and item["ref"] == ref and not parts) or item["title"].casefold() == title.casefold():
             raise Problem(f"Item {item['id']} is already that work: {item['title']} {item['ref']} ({item['status']})")
+    if run.own_list:
+        lists.find(run.root, run.own_list, ref)
     item = run.add(title, ref, args.first)
     run.save()
     return f"Added item {item['id']}: {title}"
@@ -416,9 +463,41 @@ def ship(run, args):
     review = "pull-request" in run.contract["allowed"]
     kept = work.close_work(run.root, path, item["branch"], keep=review)
     item.update(worktree="", note=f"later changes were not shipped: {kept.text}" if kept.branch else "")
+    run.settle()
     run.save()
     branch = f"\nBranch for its pull request: {item['branch']}" if review else ""
     return f"Shipped {item['commit'][:10]}: {landed.note}.{branch}\n{tell(run)}"
+
+
+def keep_plan(run, args):
+    """Close an item with a plan that is not to be committed: it goes where the owner's other plans wait."""
+    run.need()
+    if run.contract["job"] not in PLANNING:
+        raise Problem(
+            f"Only a run that plans can close an item with a plan, not one with the job {run.contract['job']}"
+        )
+    evidence, item = text_of(args.evidence, "The evidence"), run.item(args.item, "doing")
+    folder = Path(item["worktree"]).resolve()
+    path = (folder / args.file).resolve()
+    if folder not in path.parents or path.suffix != ".md" or not path.is_file():
+        raise Problem(f"{args.file} must be a Markdown file in the item's worktree, {folder}")
+    if state.git_ok(folder, "ls-files", "--error-unmatch", "--", str(path)):
+        raise Problem(f"{args.file} is committed. `ship` a plan the project commits; take any other out of the commit")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Problem(f"{path} cannot be read: {error}") from error
+    if not text.strip():
+        raise Problem(f"{args.file} is empty")
+    place = lists.add_plan(run.root, text, item["ref"] if run.own_list == "backlog" else None, path.name)
+    item.update(status="shipped", plan=place, evidence=evidence, note="", closed=time.time())
+    run.save()
+    path.unlink()
+    kept = work.close_work(run.root, folder, item["branch"])
+    item.update(worktree="", note=f"other changes were not shipped: {kept.text}" if kept.branch else "")
+    run.settle()
+    run.save()
+    return f"The plan is kept in {place}.\n{tell(run)}"
 
 
 def block(run, args):
@@ -533,6 +612,10 @@ def parser():
     command("check", check, "run the checks on an item's commit").add_argument("item")
     found = command("ship", ship, "land an item whose checks passed")
     found.add_argument("item")
+    found.add_argument("--evidence", required=True)
+    found = command("plan", keep_plan, "close an item with a plan that is not committed")
+    found.add_argument("item")
+    found.add_argument("file", help="the plan, in the item's worktree")
     found.add_argument("--evidence", required=True)
     found = command("block", block, "put aside an item that only the owner can move")
     found.add_argument("item")

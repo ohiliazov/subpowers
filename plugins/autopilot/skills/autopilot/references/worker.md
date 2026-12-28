@@ -25,7 +25,8 @@ rules, do not: report that it asked.
 4. Run the checks and look at the result as its user would. For a page, open it.
 5. Commit everything in the worktree, on its branch, with a message that says why. Files that git ignores are deleted with
    the worktree, so keep nothing that matters there. Stop every server and background command you started. Never push,
-   merge into another branch or change the main checkout.
+   merge into another branch or change the main checkout. That includes `.subpowers/`: the run ticks and removes entries
+   itself, whatever a skill says.
 
 Report in under 200 words: what works now that did not, the commands you ran and what they showed, what you did not
 check, decisions you made, and anything only the owner can do. If it is not done, say so plainly.

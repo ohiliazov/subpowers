@@ -5,7 +5,9 @@ import json
 import math
 
 JOBS = ("implement", "fix", "design", "plan", "research", "full-auto")
-SOURCES = ("jira", "file", "issues", "plans", "findings")
+# The owner's own lists. Their place is fixed, so a contract cannot name another one.
+OWN = {"backlog": ".subpowers/backlog.md", "active": ".subpowers/active.md"}
+SOURCES = (*OWN, "jira", "file", "issues", "plans", "findings")
 PERMISSIONS = {
     "push": "push the default branch",
     "pull-request": "open and edit pull requests",
@@ -48,6 +50,9 @@ def source_problems(source):
     found = unknown(source, ("kind", "location"), "source.")
     if source.get("kind") not in SOURCES:
         found.append(f"source.kind must be one of: {', '.join(SOURCES)}")
+    elif source["kind"] in OWN:
+        if source.get("location") not in (None, "", OWN[source["kind"]]):
+            found.append(f"source.location of {source['kind']} is always {OWN[source['kind']]}: leave it out")
     elif source["kind"] != "findings" and not is_text(source.get("location")):
         found.append("source.location is missing")
     elif not isinstance(source.get("location", ""), str):
@@ -105,10 +110,14 @@ def complete(data):
     """The draft with every default written out. Raises Invalid with all problems at once."""
     if found := problems(data):
         raise Invalid("\n".join(found))
+    source = data["source"]
     return {
         "goal": data["goal"].strip(),
         "job": data["job"],
-        "source": {"kind": data["source"]["kind"], "location": data["source"].get("location", "").strip()},
+        "source": {
+            "kind": source["kind"],
+            "location": OWN.get(source["kind"]) or source.get("location", "").strip(),
+        },
         "checks": list(data["checks"]),
         "allowed": sorted(set(data.get("allowed", []))),
         "stop": {**STOP, **data.get("stop", {})},

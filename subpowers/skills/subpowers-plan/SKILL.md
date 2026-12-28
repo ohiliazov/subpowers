@@ -1,152 +1,90 @@
 ---
 name: subpowers-plan
 description: >
-  Use for multi-file or multi-system changes once a signed-off spec exists:
-  writes a task-by-task plan in docs/subpowers/plans/, gets approval before
-  code moves, and runs and resumes it. Also defines where every subpowers
-  artifact lives and the plan state block. Not for: 1-2 file changes
-  (`subpowers-implement`), unsettled goals (`subpowers-spec`), read-only
-  questions (`subpowers-explore`). Trigger on: "plan this out", "write a
-  plan", "how would you approach", "continue the plan".
+  Use for work too large for one sitting or one or two files: writes the plan
+  to .subpowers/active.md, gets one approval, then works through it and picks
+  it up again in a later session. Also takes work from the backlog. Not for:
+  1-2 file changes (`subpowers-implement`), an unsettled goal
+  (`subpowers-spec`), read-only questions (`subpowers-explore`), only adding
+  something to the backlog. Trigger on: "plan this out", "write a plan", "how
+  would you approach", "continue", "what's next", "take the next one from the
+  backlog".
 ---
 
 # Plan
 
 <directives>
-Goal: a file-by-file plan that a session with no context can resume and execute, approved before code moves. Not a restatement of the spec, not a to-do list without commands, and never a reason to start coding before approval. The plan is the source of truth for what happens next.
+Goal: the work under way fits in one short file that a session with no context can carry on from, approved once before code moves. Not a document about the work: no ceremony, no history, no second file to keep in step. When a line would not change what someone does next, leave it out.
 </directives>
 
-## 1. Write the plan
+## 1. Start
 
-1. **Check the preconditions.** A signed-off spec exists; missing or vague criteria go back to `subpowers-spec`. Work
-   that collapses to 1-2 files goes to `subpowers-implement`. Open decisions are grilled under the core rules first.
-2. **Read before writing.** The real files, interfaces and callers, as spans; the design the spec or
-   `docs/subpowers/design/index.md` names, pointed at and never paraphrased; every written decision the spec touches,
-   in full. No task departs from a decision or plans a shortcut.
-3. **Write `docs/subpowers/plans/<slug>.md` once.** When `subpowers-spec` created the file, append below `## Spec` and
-   never overwrite it. The chat gets the path and a compact outline (task names, tags, files), not the text again.
-4. **Make every task executable.**
-   - It cites the acceptance criteria it satisfies.
-   - It is tagged `[independent]` (shares no file and no runtime state with any other task) or `[sequential]`;
-     unsure means `[sequential]`.
-   - Its commands run as written: the contract's `test-one` with the real test path, never a placeholder.
-   - A task that builds part of a design re-reads that part first and compares side by side last; anything the
-     design lacks is a question before approval.
-5. **Get sign-off** in the user's own message before code moves. A rejected plan is revised in the file and presented
-   again.
+1. **One at a time.** When `active.md` already holds unfinished work, ask whether to finish it first or set it aside
+   (core rules). Never overwrite it.
+2. **Take the work** the user names, from their message or the backlog. When they ask what is next, show the backlog and
+   recommend one; the choice is theirs. A bullet with a `Plan:` line has its plan already: move that file to `active.md`,
+   check that it still fits the code, and delete the line.
+3. **Settle what is open** under the core rules. A fuzzy goal goes through `subpowers-spec` first, which writes the top
+   of the same file. Work that turns out to be 1-2 files needs no plan: do it with `subpowers-implement`.
+4. **Read before writing:** the real files, interfaces and callers, the design, and every written decision it touches.
+
+## 2. Write `active.md`
 
 ```markdown
-# <Feature Name> Implementation Plan
+# <Feature>
 
-## Spec
+Backlog: <the bullet this came from, word for word, or omit the line>
+Status: draft
 
-<!-- Only when subpowers-spec created this file: the signed-off spec, verbatim. -->
-
-**Goal:** <one sentence>
-**Design:** <source and version, or "none">
-**Architecture:** <2-3 sentences>
-
-### Task 1: <Name> [independent | sequential]
-
-**Satisfies:** <spec items>
-**Files:** Create `path`, Modify `path`
-
-- [ ] Test: `<exact command>` → expect FAIL
-- [ ] Implement
-- [ ] Verify: `<exact command>` → expect PASS
-
-## Corrections
-
-<!-- Append-only, dated: what changed mid-flight and why. -->
-```
-
-## 2. Artifacts
-
-Every file a subpowers skill writes lives under `docs/subpowers/`. This section is the one definition; other skills
-cite it.
-
-| Folder | Holds | `status` values |
-|--------|-------|-----------------|
-| `plans/` | specs and plans; finished ones move to `plans/archive/YYYY-MM-DD-<slug>/` | `planned`, `in_progress`, `blocked`, `complete` |
-| `suggestions/` | one improvement per file, `YYYY-MM-DD-<slug>.md` | `open`, `accepted`, `rejected` |
-| `decisions/` | design preferences, each page's decisions record, decisions the owner made against advice | `active`, `superseded` |
-| `audits/` | review reports: implement's escalation, plan's phase close, retrospective evals | `recorded` |
-| `design/` | `index.md` and local page canvases, one `<page>.html` each | — |
-
-Every artifact opens with this frontmatter; plans add §3's fields.
-
-```yaml
----
-kind: plan | suggestion | decision | audit
-status: <from the table>
-pilot: <the pilot line of docs/subpowers/profile.md>
-from: <path of the suggestion this came from>   # optional
-updated: YYYY-MM-DD
----
-```
-
-* **Pilot:** `docs/subpowers/profile.md` is git-ignored; the profile hook keeps it. Artifacts copy its pilot value.
-* **Suggestions** come from duplication reaching outside a diff, review findings outside the task, phase-close
-  findings and parked sidetracks. Body: what, where (`file:line`), why, the proposed change. Never acted on without
-  the user's yes. Accepted: 1-2 files with a settled purpose go to `subpowers-implement`, anything larger through
-  `subpowers-spec`; the resulting work carries its path in `from`.
-  Rejected: kept with the reason and not raised again.
-* **Opt-out:** the contract's `## Plans` with `dir: none` forbids plan files; the plan stays in the chat and resuming
-  from disk is off. Other folders are unaffected.
-* **Find, don't browse:** pick a plan with one grep over state blocks (`grep -l '^status: in_progress'
-  docs/subpowers/plans/*.md`), read its outline first (the contract's `doc-outline`, or `grep -n '^#'`), then only the
-  sections you need (`doc-section`, or a line range).
-* **The archive is closed:** never list, grep or open it unless the user asks about archived work.
-
-## 3. State block
-
-Plans extend §2's frontmatter. It is the resume contract: parse it, trust it, update it exactly.
-
-```yaml
-current_task: <task id>       # or [<ids>] for parallel; null if idle
-next_task: <task id>          # the authority on what happens next
-blocker: <one sentence>       # or null
-suite_expected: green | red   # red = known-red mid-slice, not a regression
-deps:                         # files current_task + next_task touch
-  - path/to/file
-```
-
-* Write only the four plan `status` values; any other word breaks the grep.
-* No counters that restate the checkboxes.
-* `[ ]` pending · `[x]` done, with the evidence · `[~]` deferred or dropped by a decision, reason inline. An item merely
-  waiting on task order stays `[ ]`. Never action a `[~]` item without asking.
-* `next_task` is authoritative; never infer position from the first `[ ]`.
-
-## 4. Execute
-
-1. **Sequential tasks** run inline through `subpowers-implement`. Tick boxes and update the state block in the same
-   edit.
-2. **Independent tasks** go to sub-agents only when each repays a cold start; tasks sharing a file run sequentially.
-   Send the task section, `suite_expected`, `deps`, the relevant `## Spec` and `## Corrections` entries, the design
-   part and the exact commands. Require the touched files, the command run, its exit status and at most 40 lines of
-   output. A sub-agent never edits the plan. Its report is not evidence: review its diff against the contract's
-   `## Project rules` and the sections it references, and rerun its checks.
-3. **Phase close:** one sub-agent reviews the phase's `git diff` against the contract's `## Project rules` with the
-   sections it references pasted in, and none of your reasoning. Save its report as an audit (§2); fix what is in
-   scope, file the rest as suggestions.
-4. **Disagreement with the design:** stop and ask, naming the gap and the options; log the answer in `## Corrections`.
-5. **The approach breaks down:** set `status: blocked` with a `blocker`, log the reslice in `## Corrections`, and
-   report.
-6. **Archive** once `status: complete`, `next_task: null` and `subpowers-check`'s evidence bar is met: move the file to
-   `docs/subpowers/plans/archive/YYYY-MM-DD-<slug>/`, dated by archival.
-
-## 5. Resume
-
-1. Read the frontmatter, then the outline (§2).
-2. Read `## Spec` and `## Corrections`: the settled decisions, and where the prose was overtaken.
-3. Read only the `next_task` section. Do not re-verify `[x]` items unless a failure implicates them.
-4. On `status: blocked`, re-check the condition. If it holds, report it and stop: only the user naming the blocker
-   lifts it, and "continue" does not.
-5. With no active plan and no open request, report that and ask what is next. Never pick self-chosen work.
+<The goal in one or two sentences: who gains what. The approach in one or two more.>
 
 ## Done when
 
-- The plan was approved before any code moved, and every task names its criteria, files and runnable commands.
-- The state block matches reality after every edit: `current_task`, `next_task`, ticked boxes with evidence.
-- Mid-flight changes are in `## Corrections`, dated.
-- The last task hands off to `subpowers-check`; a complete plan is archived.
+- <something a command or a person can check>
+
+## Tasks
+
+- [ ] <what works after it>: <files>. Check: `<exact command>`
+- [ ] <next one>
+
+## Notes
+
+- <a decision, assumption or dead end the next session must know, dated>
+```
+
+* Every task leaves the project working and can be checked. Its first line is unique and says enough to act on; details
+  go on indented lines below it. No placeholder in a command.
+* The order of the tasks is the order of work.
+* A design is pointed at, never paraphrased. A task that builds part of one compares side by side at its end.
+* **Get it approved** once, goal and tasks together, by the user's own message. The chat gets the goal and the task lines.
+  Then write `Status: approved <date>`. A rejected plan is changed in the file and shown again.
+
+## 3. Work through it
+
+1. Take the first `[ ]` task and do it with `subpowers-implement`. Tick it when its check has passed, before the next one.
+2. Use sub-agents only for tasks that share no file and are worth a cold start. A sub-agent never edits `active.md`, and
+   its report is a claim: read its diff and run its checks again.
+3. A task the owner drops becomes `[~]` with the reason. A changed approach changes the open tasks, with one line under
+   `## Notes`; ask first when it changes the goal or what the user gets.
+4. When something only the user can settle stops the work, write `Status: blocked: <why>` and say so. Only their word
+   lifts it; "continue" alone does not.
+
+## 4. Carry on in a new session
+
+Read `active.md`, check its last ticked task against `git log` and the tree, and go on at the first `[ ]`. Do not redo
+ticked tasks. Without an `active.md`, say so and show the backlog. Never pick work yourself.
+
+## 5. Finish
+
+When no `[ ]` is left and `subpowers-check` has shown every line of `## Done when`:
+
+1. When the contract's `## Plans` names a folder in `dir:`, save the plan there as `YYYY-MM-DD-<slug>.md`, to be committed with the
+   work. Without it nothing is saved: the commits say what was done.
+2. Delete the backlog bullet named in `Backlog:`, with its indented lines.
+3. Delete `active.md`.
+
+## Done when
+
+- The user approved the plan before code moved.
+- `active.md` matches reality after every task, or is gone because the work is finished.
+- A finished feature is no longer in the backlog, and no plan was committed unless the contract says where.

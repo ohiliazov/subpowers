@@ -7,7 +7,9 @@ import subprocess
 from pathlib import Path
 
 CONTRACTS = (Path(".claude") / "subpowers.md", Path(".agents") / "subpowers.md")
-PROFILE = Path("docs/subpowers/profile.md")
+FOLDER = Path(".subpowers")
+PROFILE = FOLDER / "profile.md"
+OLD_PROFILE = Path("docs/subpowers/profile.md")
 HOOKS = Path(__file__).resolve().parent
 CORE = HOOKS / "core.md"
 ADHD_REPLY = HOOKS / "reply-adhd.md"
@@ -51,8 +53,18 @@ def repo_root(payload: dict) -> Path | None:
     return None
 
 
-def has_contract(root: Path) -> bool:
-    return any((root / rel).is_file() for rel in CONTRACTS)
+def main_checkout(root: Path) -> Path:
+    """The repository's first worktree: git ignores `.subpowers/`, so a linked worktree has none of its own."""
+    first = git(root, "worktree", "list", "--porcelain").split("\n\n")[0].splitlines()
+    return root if "bare" in first else Path(first[0].removeprefix("worktree "))
+
+
+def prepare(main: Path) -> None:
+    """Make `.subpowers/`, ignored by git from the first file on. A `.gitignore` the owner changed stays as it is."""
+    folder = main / FOLDER
+    folder.mkdir(exist_ok=True)
+    if not (folder / ".gitignore").exists():
+        (folder / ".gitignore").write_text("*\n")
 
 
 def contract(root: Path) -> str:
@@ -95,7 +107,7 @@ def unquote(raw: str) -> str:
 
 
 def profile_path(root: Path | None) -> Path | None:
-    candidates = [root / PROFILE] if root else []
+    candidates = [main_checkout(root) / PROFILE] if root else []
     candidates.append(Path.home() / ".config" / "subpowers" / "profile.md")
     return next((path for path in candidates if path.is_file()), None)
 

@@ -23,6 +23,7 @@ def test_a_short_draft_gets_safe_defaults(draft):
         ({"source": {"kind": "fax", "location": "x"}}, "source.kind"),
         ({"source": {"kind": "jira"}}, "source.location"),
         ({"source": "todo.txt"}, "source"),
+        ({"source": {"kind": "backlog", "location": "/etc/passwd"}}, "source.location"),
         ({"checks": []}, "checks"),
         ({"checks": [""]}, "checks"),
         ({"checks": "make test"}, "checks"),
@@ -78,3 +79,10 @@ def test_the_summary_shows_what_the_owner_agrees_to(draft):
     for part in ("The todo list is done", "todo.txt", "test -f app.txt", "push", "2 hours", "3 items in a row"):
         assert part in text
     assert "nothing leaves this computer" in contract.summary(contract.complete(draft))
+
+
+@pytest.mark.parametrize("kind", ["backlog", "active"])
+def test_the_owners_lists_have_a_fixed_place(draft, kind):
+    full = contract.complete({**draft, "source": {"kind": kind}})
+    assert full["source"]["location"] == f".subpowers/{kind}.md"
+    assert contract.complete(full) == full

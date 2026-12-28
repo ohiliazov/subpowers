@@ -16,8 +16,6 @@ PLACEHOLDER = re.compile(r"<[^>]*>")
 BULLET = re.compile(r"^\s*[-*]\s+\S")
 STRAY_PREVIEW = 60
 DEFAULTS = Path(__file__).resolve().parent / "guards.md"
-OPT_OUT = re.compile(r"^\s*[-*]\s+`?dir:`?\s*`?none`?\s*$", re.MULTILINE)
-ARCHIVE = r"docs/subpowers/plans/archive"
 WATCHED = ("Bash", "Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit")
 AGY_WATCHED = ("run_command", "read_file", "view_file", "grep_search", "find_by_name", "edit_file", "write_file")
 TOOL_ALIASES: dict[str, tuple[str, ...]] = {
@@ -43,17 +41,8 @@ def parse(text: str) -> list[Guard]:
     return [guard for guard in parsed if not PLACEHOLDER.fullmatch(guard.tool)]
 
 
-def keeps_plans(text: str) -> bool:
-    return not OPT_OUT.search(section(text, "Plans") or "")
-
-
-def defaults(text: str) -> list[Guard]:
-    rules = parse(DEFAULTS.read_text())
-    return rules if keeps_plans(text) else [guard for guard in rules if ARCHIVE not in guard.pattern]
-
-
 def guards(text: str) -> list[Guard]:
-    return parse(section(text, "Guards") or "") + defaults(text)
+    return parse(section(text, "Guards") or "") + parse(DEFAULTS.read_text())
 
 
 def strays(text: str) -> list[str]:

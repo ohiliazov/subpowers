@@ -25,8 +25,8 @@ Goal: the root cause, proven by a failing test and removed by one change. Not ma
    hypothesised reason, not a missing import or a broken fixture.
 7. **Fix.** Remove the diagnostic logging, change one thing at the root cause, pass the test, then run the full suite
    through `subpowers-check` with its bounded output.
-8. **Stop at three strikes.** A failed fix returns to step 1 with what it taught; count the attempts in the plan's
-   `## Corrections` or the session scratchpad. After 3 failed attempts, or three reports that it is still broken,
+8. **Stop at three strikes.** A failed fix returns to step 1 with what it taught; count the attempts in the
+   `## Notes` of `.subpowers/active.md` or the session scratchpad. After 3 failed attempts, or three reports that it is still broken,
    stop patching: name the assumption the attempts shared and ask one question that
    would settle it.
 9. **Undo only your own work.** Whole-repo resets and restores are forbidden: the tree may hold work that is not yours.
@@ -37,6 +37,6 @@ Goal: the root cause, proven by a failing test and removed by one change. Not ma
 
 - The root cause is stated with the observation that confirmed it.
 - The reproducing test failed before the fix and passes after it; the full suite is green through `subpowers-check`.
-- In a plan: the fix is recorded in `## Corrections`; after three strikes, the plan is set to `status: blocked` with a
-  one-sentence `blocker` and reported.
-- Handed back to the plan task or implement step the failure interrupted.
+- In active work: what the next session must know is under `## Notes`; after three strikes the status is
+  `blocked: <why>`, and the user is told.
+- The task that the failure interrupted goes on.

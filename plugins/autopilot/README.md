@@ -25,8 +25,23 @@ and makes its own folder, which git ignores.
 | `/autopilot:autopilot resume` | Takes over a run whose session ended |
 | `/autopilot:autopilot stop` | Ends the run, keeps unfinished work on its branch, and writes the report |
 
-Work can come from Jira, issues, a text file in or outside the repository, existing plans, or its own findings. The job can
-be implementing, fixing, designing, planning, research that ends in a plan, or full auto.
+Work can come from your backlog or the plan under way, Jira, issues, a text file in or outside the repository, existing
+plans, or its own findings. The job can be implementing, fixing, designing, planning, research that ends in a plan, or full
+auto.
+
+### Your backlog and the plan under way
+
+`.subpowers/backlog.md` holds the features you have in mind, one bullet each. `.subpowers/active.md` holds the plan under
+way, with its tasks under `## Tasks`. The [subpowers](../../subpowers) plugin writes the same two files, and you can also
+keep them by hand. Git ignores the folder.
+
+| Work comes from | When an item ships |
+|---|---|
+| `backlog` | its bullet is deleted |
+| `active` | its task is ticked; after the last one the plan moves to the run's reports, and its feature leaves the backlog |
+
+A run that plans keeps each plan in `.subpowers/plans/` and names it under its bullet. It commits plans only when your
+project says where they go: `dir:` under `## Plans` in `.claude/subpowers.md`, or a rule in `AGENTS.md`.
 
 ## What you agree to
 

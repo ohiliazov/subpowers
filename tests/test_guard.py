@@ -84,24 +84,6 @@ def test_contract_allow_overrides_a_default(tmp_path: Path) -> None:
     assert call(tmp_path, "Bash", command="uv add httpx") is None
 
 
-def test_archive_guard_uses_the_fixed_layout(tmp_path: Path) -> None:
-    plain_contract(tmp_path, "## Commands\n")
-    assert call(tmp_path, "Grep", pattern="x", path="docs/subpowers/plans/archive")["permissionDecision"] == "ask"
-    assert call(tmp_path, "Read", file_path=f"{tmp_path}/docs/subpowers/plans/a.md") is None
-
-
-def test_plans_opt_out_turns_the_archive_guard_off(tmp_path: Path) -> None:
-    for spelling in ("- `dir:` none", "- `dir: none`", "- `dir:` `none`"):
-        plain_contract(tmp_path, f"## Plans\n\n{spelling}\n")
-        assert call(tmp_path, "Grep", pattern="x", path="docs/subpowers/plans/archive") is None, spelling
-
-
-def test_the_shipped_template_keeps_the_archive_guard(tmp_path: Path) -> None:
-    template = (GUARD.parent.parent / "templates" / "subpowers.md").read_text()
-    plain_contract(tmp_path, template.split("\n", 1)[1])
-    assert call(tmp_path, "Grep", pattern="x", path="docs/subpowers/plans/archive")["permissionDecision"] == "ask"
-
-
 def test_no_contract_still_gets_defaults(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     assert call(tmp_path, "Bash", command="git push -f")["permissionDecision"] == "deny"
@@ -131,17 +113,6 @@ def test_an_approved_ask_guard_allows_for_the_rest_of_its_session(tmp_path: Path
     assert "approved earlier this session" in again["permissionDecisionReason"]
     assert hook(repo, state, "PreToolUse", "s2", "Bash", command="git push origin main")["permissionDecision"] == "ask"
     assert hook(repo, state, "PreToolUse", "s1", "Bash", command="git push -f")["permissionDecision"] == "deny"
-
-
-def test_archiving_a_plan_or_excluding_the_archive_needs_no_prompt(tmp_path: Path) -> None:
-    plain_contract(tmp_path, "")
-    assert (
-        call(tmp_path, "Bash", command="git mv docs/subpowers/plans/a.md docs/subpowers/plans/archive/2026-a.md")
-        is None
-    )
-    assert call(tmp_path, "Bash", command="git grep -n plan -- ':!docs/subpowers/plans/archive'") is None
-    assert call(tmp_path, "Bash", command="cat docs/subpowers/plans/archive/2026-a.md")["permissionDecision"] == "ask"
-    assert call(tmp_path, "Bash", command="grep -rn x docs/subpowers/plans/archive")["permissionDecision"] == "ask"
 
 
 def test_reading_a_secrets_file_asks_and_its_example_does_not(tmp_path: Path) -> None:

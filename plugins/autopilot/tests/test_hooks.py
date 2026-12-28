@@ -373,6 +373,14 @@ def test_files_are_changed_only_in_worktrees(started, tmp_path):
     assert denied(started.repo, "NotebookEdit", {"notebook_path": str(started.repo / "a.ipynb")})
 
 
+def test_the_owners_lists_change_only_when_something_ships(started):
+    for name in ("backlog.md", "active.md", "plans/later.md"):
+        found = ask(started.repo, "Edit", {"file_path": str(started.repo / ".subpowers" / name)})
+        assert found["permissionDecision"] == "deny" and "for-you" in found["permissionDecisionReason"]
+    assert bash(started.repo, "rm .subpowers/active.md")
+    assert not bash(started.repo, "cat .subpowers/backlog.md")
+
+
 def test_the_owner_checkout_is_not_committed_to(started):
     started("add", "Write")
     started("next")

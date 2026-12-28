@@ -20,15 +20,17 @@ Goal: an approved page whose every block answers a question its reader has, draw
 
 ## 1. Ground the round
 
-1. **Find the setup.** The design index `docs/subpowers/design/index.md` (from `../../templates/design.md`) names
+1. **Find the setup.** Designs live in `.subpowers/design/` and decisions about them in `.subpowers/decisions/`. A
+   project that already keeps them in `docs/subpowers/` goes on doing so, and the paths below then start there. The
+   design index `design/index.md` (from `../../templates/design.md`) names
    `covers:`, `primitives:` (the shared components table) and `icons:` (the icons board); without one, find them and
    confirm once. A `workflow:` file in the index replaces §2–§5; this section and §6 still apply.
-2. **Stay local.** Each page's canvas is the file `docs/subpowers/design/<page>.html`, drawn, rendered and changed on
+2. **Stay local.** Each page's canvas is the file `design/<page>.html`, drawn, rendered and changed on
    disk. Never call the Artifact tool or start from a Design type for a canvas.
-3. **Read before drawing:** `docs/subpowers/decisions/design-preferences.md` in full, the page's
-   `docs/subpowers/decisions/<page>.md`, the canvas's boards and every open thread.
+3. **Read before drawing:** `decisions/design-preferences.md` in full, the page's `decisions/<page>.md`, the canvas's
+   boards and every open thread.
 4. **Start from the reader.** Write who opens the page, what they want to learn and in what order; every block answers
-   one item. The goal of a signed-off spec is the yardstick; without one, grill under the core rules first.
+   one item. The agreed goal of the work is the yardstick; without one, grill under the core rules first.
 5. **Use real data** through the contract's `## Inspect`, never placeholders.
 6. **Keep one subject per round.** A round works on one feature or component, and every example it previews shows
    that subject in action. An example without it is swapped for one that has it, never shown empty; before claiming
@@ -132,6 +134,6 @@ questions.
   boards only, with no warnings and no open questions.
 - Every board shown was rendered at real width, checked against the written decisions and exercised as in §6.
 - Preferences and page decisions are written down before any board carrying them was deleted.
-- Handed off: a finished design goes to `subpowers-plan`, or `subpowers-implement` for 1-2 files, built from the
-  boards' own markup; once built, `subpowers-check` compares it side by side and on real data against the goal, and a
-  gap goes back into a round.
+- A finished design is built with `subpowers-implement`, or `subpowers-plan` for more than 1-2 files, from the boards'
+  own markup; once built, `subpowers-check` compares it side by side and on real data against the goal, and a gap goes
+  back into a round.

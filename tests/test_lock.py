@@ -81,16 +81,43 @@ def test_writes_outside_the_repo_pass(repo: Path, tmp_path: Path) -> None:
     assert write(repo, tmp_path, "new idea · badges · round 1", target=str(tmp_path / "scratch" / "tree.md")) is None
 
 
-def test_profile_write_passes_in_any_kind(repo: Path, tmp_path: Path) -> None:
-    assert write(repo, tmp_path, "new idea · badges · round 1", target="docs/subpowers/profile.md") is None
+@pytest.mark.parametrize("name", ["backlog.md", "active.md", "plans/later.md", "profile.md"])
+def test_the_backlog_and_active_work_can_be_written_in_any_kind(repo: Path, tmp_path: Path, name: str) -> None:
+    assert write(repo, tmp_path, "new idea · badges · round 1", target=f".subpowers/{name}") is None
 
 
-def test_gitignoring_the_profile_passes_in_any_kind(repo: Path, tmp_path: Path) -> None:
-    reply = "new idea · badges · round 1"
-    assert (
-        write(repo, tmp_path, reply, target=".gitignore", content="node_modules/\ndocs/subpowers/profile.md\n") is None
+def test_the_first_write_keeps_the_folder_out_of_git(repo: Path, tmp_path: Path) -> None:
+    write(repo, tmp_path, "change · backlog · added", target=".subpowers/backlog.md")
+    (repo / ".subpowers" / "backlog.md").write_text("- Badges\n")
+
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "-uall"], cwd=repo, check=True, capture_output=True, text=True
     )
-    assert write(repo, tmp_path, reply, target=".gitignore", content="dist/\n")["permissionDecision"] == "deny"
+    assert status.stdout == ""
+
+
+def test_a_gitignore_the_owner_changed_is_left_alone(repo: Path, tmp_path: Path) -> None:
+    (repo / ".subpowers").mkdir()
+    (repo / ".subpowers" / ".gitignore").write_text("profile.md\n")
+
+    write(repo, tmp_path, "change · backlog · added", target=".subpowers/backlog.md")
+
+    assert (repo / ".subpowers" / ".gitignore").read_text() == "profile.md\n"
+
+
+def test_a_linked_worktree_uses_the_main_checkout(repo: Path, tmp_path: Path) -> None:
+    author = ["-c", "user.name=T", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", *author, "commit", "-q", "--allow-empty", "-m", "Start"], cwd=repo, check=True)
+    linked = tmp_path / "linked"
+    subprocess.run(["git", "worktree", "add", "-q", str(linked)], cwd=repo, check=True)
+
+    decided = write(linked, tmp_path, "change · badges · task 1", target=".subpowers/active.md")
+
+    assert decided is not None
+    assert decided["permissionDecision"] == "deny"
+    assert str((repo / ".subpowers").resolve()) in decided["permissionDecisionReason"]
+    main_copy = str(repo.resolve() / ".subpowers" / "active.md")
+    assert write(linked, tmp_path, "new idea · badges · round 1", target=main_copy) is None
 
 
 def test_antigravity_new_idea_turn_is_denied(repo: Path, tmp_path: Path) -> None:
