@@ -1,0 +1,12 @@
+{
+  "name": "autopilot",
+  "displayName": "Autopilot",
+  "description": "Hand over a goal once. It works item by item, lands only what passes your checks, and goes on until a stop condition you agreed to is met.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Oleksandr Hiliazov"
+  },
+  "repository": "https://github.com/ohiliazov/subpowers",
+  "license": "MIT",
+  "keywords": ["autonomous", "workflow", "goal", "worktree", "jira"]
+}
