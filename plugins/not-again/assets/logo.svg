@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="N/A">
+  <rect width="1024" height="1024" fill="#14171F"/>
+  <g transform="translate(512 512) scale(1.18) translate(-530 -512)">
+  <g fill="#F6F3EC">
+    <path d="M205 700V324H277L363 554V324H431V700H359L273 470V700Z"/>
+    <path fill-rule="evenodd" d="M607 700L691 324H771L855 700H785L768 618H694L677 700ZM707 556H755L731 440Z"/>
+  </g>
+  <path d="M465 770L575 254H639L529 770Z" fill="#FF5A3C"/>
+  </g>
+</svg>

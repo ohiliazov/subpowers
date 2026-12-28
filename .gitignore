@@ -2,3 +2,6 @@
 .idea/
 __pycache__/
 docs/subpowers/profile.md
+.pytest_cache/
+.ruff_cache/
+/plugins/not-again/not-again.zip

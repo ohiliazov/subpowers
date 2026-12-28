@@ -8,17 +8,14 @@
     {
       "name": "subpowers",
       "source": "./subpowers",
-      "description": "Seven process skills that enforce read-only discovery, spec-before-plan, page-first canvas design, plan-before-code, TDD, root-cause debugging, and evidence-before-claim. Stack-agnostic: per-project commands come from a .claude/subpowers.md contract.",
+      "description": "Process skills that enforce read-only discovery, spec-before-plan, page-first canvas design, plan-before-code, TDD, root-cause debugging, and evidence-before-claim. Stack-agnostic: per-project commands come from a .claude/subpowers.md contract.",
       "category": "workflow",
       "strict": false
     },
     {
       "name": "not-again",
-      "source": {
-        "source": "github",
-        "repo": "ohiliazov/not-again"
-      },
-      "description": "Reads your past Claude Code and Codex sessions, finds what keeps going wrong and why, and suggests at most three changes. Needs access to its private repository.",
+      "source": "./plugins/not-again",
+      "description": "Reads your past Claude Code and Codex sessions, finds what keeps going wrong and why, and suggests at most three changes.",
       "category": "workflow"
     }
   ]

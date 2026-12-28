@@ -1,0 +1,14 @@
+{
+  "name": "not-again",
+  "version": "1.2.0",
+  "description": "Review past Claude Code and Codex sessions to find recurring mistakes and rank up to three fixes.",
+  "author": { "name": "Oleksandr Hiliazov" },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Not Again",
+    "shortDescription": "Find out why you keep correcting your coding agent.",
+    "category": "Developer Tools",
+    "defaultPrompt": ["Review this project's past sessions for recurring mistakes and suggest fixes."],
+    "logo": "./assets/logo.png"
+  }
+}

@@ -2,7 +2,7 @@
   "name": "subpowers",
   "displayName": "Subpowers",
   "description": "Process skills and hooks that challenge new ideas and sidetracks before work, refuse weaker and non-production solutions, and enforce read-only discovery, spec-before-plan, page-first canvas design, plan-before-code, TDD, root-cause debugging, and evidence-before-claim. Stack-agnostic: per-project commands come from a .claude/subpowers.md contract.",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "author": {
     "name": "Oleksandr Hiliazov"
   },

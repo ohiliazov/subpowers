@@ -42,3 +42,39 @@ def test_rejects_bad_sources(root, source):
 def test_rejects_missing_and_duplicate_names(root):
     entries = [{"source": "./local"}, {"name": "one", "source": "./local"}, {"name": "one", "source": "./local"}]
     assert len(validate.marketplace_errors(entries, root)) == 2
+
+
+@pytest.fixture
+def plugin(root):
+    folder = root / "local"
+    (folder / ".claude-plugin").mkdir()
+    (folder / ".claude-plugin" / "plugin.json").write_text('{"name": "local", "version": "1.0.0"}')
+    (folder / "skills" / "local-init").mkdir(parents=True)
+    (folder / "skills" / "local-init" / "SKILL.md").write_text("---\nname: local-init\n---\n")
+    return folder
+
+
+ENTRY = [{"name": "local", "source": "./local"}]
+
+
+def test_a_plugin_with_an_init_skill_passes(root, plugin):
+    assert validate.init_errors(ENTRY, root) == []
+
+
+def test_every_local_plugin_needs_an_init_skill(root, plugin):
+    (plugin / "skills" / "local-init" / "SKILL.md").unlink()
+    assert validate.init_errors(ENTRY, root) == ["plugin 'local' has no skills/local-init/SKILL.md"]
+
+
+def test_the_entry_name_matches_the_plugin_manifest(root, plugin):
+    (plugin / ".claude-plugin" / "plugin.json").write_text('{"name": "other"}')
+    assert len(validate.init_errors(ENTRY, root)) == 1
+
+
+def test_a_plugin_without_a_readable_manifest_fails(root, plugin):
+    (plugin / ".claude-plugin" / "plugin.json").write_text("{")
+    assert len(validate.init_errors(ENTRY, root)) == 1
+
+
+def test_a_github_plugin_is_checked_in_its_own_repo(root):
+    assert validate.init_errors([{"name": "x", "source": {"source": "github", "repo": "a/x"}}], root) == []

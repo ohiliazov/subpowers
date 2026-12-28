@@ -1,7 +1,7 @@
 # Subpowers
 
 A workflow for coding agents that refuses to skip steps: **explore → spec → design → plan →
-implement → debug → check**. Seven skills, one rule each, and a hard line between "I think this works"
+implement → debug → check**. One rule per skill, and a hard line between "I think this works"
 and "I ran the command and read the output".
 
 Installable as a Claude Code plugin marketplace, so it follows you across machines and projects instead of living in one
@@ -18,25 +18,27 @@ Install at **user scope** to get the skills in every project.
 
 ## Plugins in This Marketplace
 
-| Plugin      | What it does                                                                | Code                                                    |
-|:------------|:----------------------------------------------------------------------------|:--------------------------------------------------------|
-| `subpowers` | The workflow this README describes.                                         | [`subpowers/`](subpowers), MIT                          |
-| `not-again` | Finds what your agent keeps getting wrong, from its own past sessions.      | Private repository `ohiliazov/not-again`, not MIT       |
-
-Installing `not-again` needs git access to its repository:
+| Plugin | What it does | Set up a project with |
+|:-------|:-------------|:----------------------|
+| [`subpowers`](subpowers) | The workflow this README describes. | `/subpowers:subpowers-init` |
+| [`not-again`](plugins/not-again) | Finds what your agent keeps getting wrong, from its own past sessions. | `/not-again:not-again-init` |
 
 ```bash
 claude plugin install not-again@subpowers
 ```
 
-To add a plugin, append an entry to [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json). Its `source`
-is a folder in this repo (`"./my-plugin"`) or a GitHub repo (`{"source": "github", "repo": "owner/name"}`). This
-marketplace is public, so a plugin whose code is private or sold stays in its own repo.
+Every plugin here has an init skill named `<plugin>-init`. Run it once per project; running it again is safe, and
+`scripts/validate.py` refuses a plugin without one.
 
-## The Seven Skills
+To add a plugin, put it in `plugins/<name>/` and append an entry to
+[`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json). Its `source` is that folder, or a GitHub repo
+(`{"source": "github", "repo": "owner/name"}`) for code that has to stay private.
+
+## The Skills
 
 | Skill                 | The Rule                                                   | Invoke when...                                                           |
 |:----------------------|:-----------------------------------------------------------|:-------------------------------------------------------------------------|
+| `subpowers-init`      | Only commands that really ran go in the contract.          | You start using subpowers in a repo, or its setup broke.                 |
 | `subpowers-explore`   | Read-only. No writes, no code changes.                     | You need to know "how X works" without triggering code changes or plans. |
 | `subpowers-spec`      | Decisions first; grill new ideas; lock the *what*.         | A message brings a new idea, or "done" is still fuzzy.                   |
 | `subpowers-design`    | Page first; approvals Locked; finish with approved only.   | A page or component needs drawing, or a canvas has comments to answer.    |
@@ -81,11 +83,8 @@ dispatched to a sub-agent that receives the diff and the project rules and none 
 The skills dictate the process. Your repo dictates the commands. The seam between them is one file: **
 `.claude/subpowers.md`** in the project root.
 
-```bash
-cp <marketplace>/subpowers/templates/subpowers.md <your-repo>/.claude/subpowers.md
-```
-
-Fill in what applies and delete the rest:
+`/subpowers:subpowers-init` finds your commands, runs them and writes the contract once you approve it. To write it by hand,
+copy [the template](subpowers/templates/subpowers.md), fill in what applies and delete the rest:
 
 | Section                              | How the skills use it                                                                                          |
 |:-------------------------------------|:----------------------------------------------------------------------------------------------------------------|
@@ -256,7 +255,7 @@ uvx prek run --all-files  # on demand
 The hooks run file hygiene, `ruff` on the scripts, and `scripts/validate.py`, which also runs alone as
 `python3 scripts/validate.py`. The gate hook's tests run with `uvx --with pytest pytest tests` locally and in CI. The
 validator checks the manifests parse and agree with `VERSION`, that every marketplace entry has a unique name and a
-valid source, that the hooks manifest parses and every script it
+valid source, that every plugin in this repo has an init skill, that the hooks manifest parses and every script it
 runs exists, that each skill's
 frontmatter `name` matches its directory, that every `subpowers-<name>` mention resolves to a skill that exists, that
 cross-skill `Step N` citations point at real sections, that every `## Section` a skill cites is defined in the contract
@@ -272,4 +271,4 @@ CI runs the same hooks on every push and pull request via
 
 ## License
 
-MIT — see [LICENSE](LICENSE). It covers this repository only; `not-again` has its own license.
+MIT — see [LICENSE](LICENSE).

@@ -73,6 +73,25 @@ def marketplace_errors(entries: list[dict], root: Path) -> list[str]:
     return found
 
 
+def init_errors(entries: list[dict], root: Path) -> list[str]:
+    found = []
+    for entry in entries:
+        name, source = entry.get("name"), entry.get("source")
+        if not isinstance(source, str) or source_error(source, root):
+            continue
+        folder = root / source
+        try:
+            declared = json.loads((folder / ".claude-plugin" / "plugin.json").read_text()).get("name")
+        except (OSError, json.JSONDecodeError) as exc:
+            found.append(f"plugin {name!r}: unreadable plugin.json: {exc}")
+            continue
+        if declared != name:
+            found.append(f"plugin {name!r}: its plugin.json says {declared!r}")
+        if not (folder / "skills" / f"{name}-init" / "SKILL.md").is_file():
+            found.append(f"plugin {name!r} has no skills/{name}-init/SKILL.md")
+    return found
+
+
 def main() -> int:
     skill_dirs = sorted(p for p in SKILLS.iterdir() if p.is_dir()) if SKILLS.is_dir() else []
     if not skill_dirs:
@@ -80,7 +99,8 @@ def main() -> int:
         print("\n".join(errors))
         return 1
     names = {p.name for p in skill_dirs}
-    docs = {p: p.read_text() for p in ROOT.rglob("*.md") if ".git" not in p.parts}
+    all_docs = {p: p.read_text() for p in ROOT.rglob("*.md") if ".git" not in p.parts}
+    docs = {p: t for p, t in all_docs.items() if ROOT / "plugins" not in p.parents}
     skill_docs = {p: t for p, t in docs.items() if p.name == "SKILL.md"}
 
     check("manifests: JSON valid, required keys, sources exist")
@@ -109,6 +129,9 @@ def main() -> int:
                 fail(f"marketplace.json: missing required key {key!r}")
         for error in marketplace_errors(mp.get("plugins", []), ROOT):
             fail(f"marketplace.json: {error}")
+        check("init: every plugin in this repo has an init skill and a matching manifest")
+        for error in init_errors(mp.get("plugins", []), ROOT):
+            fail(error)
     for label, manifest in (("plugin.json", pl), ("subpowers/plugin.json", agy_pl)):
         if manifest is not None:
             for key in ("name", "description", "version"):
@@ -248,7 +271,7 @@ def main() -> int:
                 fail(f"{path.relative_to(ROOT)}: template path {cited!r} does not resolve inside {PLUGIN.name}/")
 
     check("safety: whole-repo destructive git commands appear only as prohibitions")
-    for path, text in sorted(docs.items()):
+    for path, text in sorted(all_docs.items()):
         for lineno, line in enumerate(text.splitlines(), 1):
             for cmd in DESTRUCTIVE:
                 if cmd in line and "forbidden" not in line.lower():
