@@ -22,9 +22,11 @@ Install at **user scope** to get the skills in every project.
 |:-------|:-------------|:----------------------|
 | [`subpowers`](subpowers) | The workflow this README describes. | `/subpowers:subpowers-init` |
 | [`not-again`](plugins/not-again) | Finds what your agent keeps getting wrong, from its own past sessions. | `/not-again:not-again-init` |
+| [`autopilot`](plugins/autopilot) | Works on a goal without you, item by item, until a stop condition you approved is met. | `/autopilot:autopilot-init` |
 
 ```bash
 claude plugin install not-again@subpowers
+claude plugin install autopilot@subpowers
 ```
 
 Every plugin here has an init skill named `<plugin>-init`. Run it once per project; running it again is safe, and

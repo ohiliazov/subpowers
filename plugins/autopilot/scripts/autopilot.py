@@ -6,7 +6,9 @@ Python 3.9+ and git, standard library only, on macOS or Linux.
 """
 
 import argparse
+import contextlib
 import json
+import signal
 import sys
 import time
 from datetime import datetime
@@ -17,6 +19,22 @@ import state
 import work
 from decide import OPEN, decide
 from state import Problem
+
+TRIES = 8  # times an item's checks may fail before it has to be given up
+KEYS = (
+    "id",
+    "status",
+    "session",
+    "terms",
+    "base",
+    "started",
+    "paused",
+    "source",
+    "items",
+    "decisions",
+    "needs",
+    "nudges",
+)
 
 
 class Run:
@@ -31,11 +49,32 @@ class Run:
     def load(self):
         self.draft = state.read(self.folder / "contract.json")
         self.data = state.read(self.folder / "run.json")
+        if self.data is not None and (missing := [key for key in KEYS if key not in self.data]):
+            raise Problem(f"{self.folder / 'run.json'} is incomplete, it has no {', '.join(missing)}")
         self.contract = self.data["terms"] if self.data else None
 
     @property
     def running(self):
         return self.data is not None and self.data["status"] == "running"
+
+    @property
+    def alive(self):
+        """Whether a session is working on it now."""
+        return self.data["released"] is None and state.alive(self.folder)
+
+    def release(self):
+        """The session ended: another one may resume the run at once."""
+        self.data["released"] = time.time()
+        self.save()
+
+    def follow_owner(self):
+        """Take in that the owner removed commits, before any work is built on them or landed again."""
+        if aside := work.set_aside(self.root, self.data["base"]):
+            self.data["needs"].append(
+                f"You removed commits from `{self.data['base']}`, so they were not landed again. They are on `{aside}`: "
+                "delete it, or merge what you still want."
+            )
+            self.save()
 
     def need(self):
         if not self.running:
@@ -67,6 +106,9 @@ class Run:
             "status": "todo",
             "commit": None,
             "verified": None,
+            "goal_met": False,
+            "shipping": None,
+            "tries": 0,
             "checks": "",
             "evidence": "",
             "note": "",
@@ -82,19 +124,32 @@ class Run:
         item.update(status=status, closed=time.time(), note=note)
         if item["worktree"]:
             kept = work.close_work(self.root, Path(item["worktree"]), item["branch"])
-            item.update(note=f"{note} ({kept})", worktree="")
+            item.update(note=f"{note} ({kept.text})", worktree="")
+
+    @contextlib.contextmanager
+    def told(self, doing):
+        """A run has to be able to end, so what goes wrong while it does is put before the owner."""
+        try:
+            yield
+        except Problem as problem:
+            self.data["needs"].append(f"{doing} did not work: {line(str(problem))}")
 
     def finish(self, reason):
         """End the run: keep unfinished work on its branches, land what can land, write the report."""
         for item in self.data["items"]:
-            if item["worktree"] and item["status"] == "shipped":
-                work.drop_shipped(self.root, Path(item["worktree"]), item["branch"])
-                item["worktree"] = ""
-            elif item["worktree"]:
-                kept = work.close_work(self.root, Path(item["worktree"]), item["branch"])
-                item.update(status="todo", note=kept, worktree="")
-        if work.exists(self.root, work.LINE):
-            work.land(self.root, self.data["base"])
+            with self.told(f"Closing {item['title']}"):
+                if item["worktree"]:
+                    kept = work.close_work(self.root, Path(item["worktree"]), item["branch"])
+                    item["worktree"] = ""
+                    if item["status"] != "shipped":
+                        item.update(status="todo", note=kept.text)
+                elif item["status"] == "shipped" and item["branch"]:
+                    work.drop(self.root, item["branch"])
+        with self.told("Landing the verified work"):
+            work.clear_checks(self.root)
+            if work.exists(self.root, work.LINE):
+                self.follow_owner()
+                work.land(self.root, self.data["base"])
         path = self.folder / "reports" / f"{self.data['id']}.md"
         self.data.update(status="stopped", stop_reason=reason, ended=time.time(), report=str(path))
         state.write_text(path, report(self))
@@ -126,13 +181,16 @@ def report(run):
     def part(title, lines):
         return [f"## {title}", "", *(lines or ["Nothing."]), ""]
 
-    waiting = work.waiting(run.root, data["base"])
+    there = work.exists(run.root, data["base"])
+    waiting = work.waiting(run.root, data["base"]) if there else 0
     where = (
         f"{waiting} verified commits are not on `{data['base']}` yet. When your checkout is clean, run "
         f"`git merge --ff-only {work.LINE}` there. If `{data['base']}` has new commits of its own, use "
         f"`git merge {work.LINE}`."
         if waiting
         else f"Everything shipped is on your local `{data['base']}`."
+        if there
+        else f"Your branch `{data['base']}` is gone. The verified work is on `{work.LINE}`."
     )
     result = (
         f"**Result:** {len(groups['shipped'])} shipped, {len(groups['blocked'])} waiting for you, "
@@ -173,14 +231,18 @@ def draft(run, args):
         data = json.loads(sys.stdin.read())
     except ValueError as error:
         raise Problem(f"The draft is not JSON: {error}") from error
+    if isinstance(data, dict) and not data.get("base"):
+        data["base"] = work.base_branch(run.root)
     full = terms.complete(data)
+    if not work.exists(run.root, full["base"]):
+        raise Problem(f"base: there is no local branch {full['base']}")
     state.write(run.folder / "contract.json", full)
     return f"{terms.summary(full)}\n\nTo ask the owner for approval: approve {terms.digest(full)[:12]}"
 
 
 def approve(run, args):
     if run.running:
-        alive = "is running" if state.alive(run.folder) else "was interrupted: resume it, or the owner stops it"
+        alive = "is running" if run.alive else "was interrupted: resume it, or the owner stops it"
         raise Problem(f"A run {alive}")
     if run.draft is None:
         raise Problem("There is no draft to approve")
@@ -188,7 +250,13 @@ def approve(run, args):
     digest = terms.digest(full)
     if len(args.digest) < 12 or not digest.startswith(args.digest):
         raise Problem("This is not the contract that was shown: draft it again")
-    base = work.base_branch(run.root)
+    if not work.exists(run.root, full["base"]):
+        raise Problem(f"base: there is no local branch {full['base']}")
+    if not state.shown(args.session, run.root, digest[:12]):
+        raise Problem(
+            "The owner has not been asked about this contract. Run this command alone and written out, "
+            "so that autopilot's hook shows it to them"
+        )
     state.remember(args.session, run.root)
     now = time.time()
     run.contract = full
@@ -201,7 +269,8 @@ def approve(run, args):
         "session": args.session,
         "terms": full,
         "nudges": {"facts": "", "count": 0},
-        "base": base,
+        "base": full["base"],
+        "released": None,
         "started": now,
         "paused": 0,
         "ended": None,
@@ -220,9 +289,12 @@ def approve(run, args):
 
 def baseline(run, args):
     run.need()
-    checked, met = work.baseline(
+    with state.locked(run.folder):
+        run.load()
+        run.need()
+        run.follow_owner()
+    checked = work.baseline(
         run.root,
-        run.folder,
         run.data["base"],
         run.contract["checks"],
         run.contract["stop"]["goal_check"],
@@ -233,7 +305,7 @@ def baseline(run, args):
         run.need()
         if not checked.passed and not run.data["baseline"]:
             run.add("Make the checks pass", first=True)["note"] = line(checked.report)[:500]
-        run.data.update(baseline=True, goal_met=met)
+        run.data.update(baseline=True, goal_met=checked.goal_met)
         run.save()
     return f"{checked.report}\n{tell(run)}"
 
@@ -259,6 +331,7 @@ def next_item(run, args):
     waiting = sorted((i for i in run.data["items"] if i["status"] in OPEN), key=lambda i: i["status"] != "doing")
     if not waiting:
         raise Problem(answer.text)
+    run.follow_owner()
     item = waiting[0]
     opened = work.open_work(run.root, run.folder, run.data["base"], f"{run.data['id']}/{item['id']}")
     item.update(status="doing", worktree=str(opened.path), branch=opened.branch)
@@ -278,12 +351,27 @@ def next_item(run, args):
 def check(run, args):
     run.need()
     item = run.item(args.item, "doing")
-    checked = work.check(Path(item["worktree"]), run.contract["checks"], beat=lambda: state.beat(run.folder))
+    if item["tries"] >= TRIES:
+        raise Problem(
+            f"The checks of item {item['id']} failed {TRIES} times: `fail` it, or `block` it if the owner can help"
+        )
+    checked = work.check(
+        run.root,
+        Path(item["worktree"]),
+        run.contract["checks"],
+        run.contract["stop"]["goal_check"],
+        beat=lambda: state.beat(run.folder),
+    )
     with state.locked(run.folder):
         run.load()
         run.need()
         item = run.item(args.item, "doing")
-        item.update(verified=checked.commit if checked.passed else None, checks=checked.report)
+        item.update(
+            verified=checked.commit if checked.passed else None,
+            checks=checked.report,
+            goal_met=checked.goal_met,
+            tries=item["tries"] + (not checked.passed),
+        )
         run.save()
     if not checked.passed:
         raise Problem(checked.report)
@@ -291,24 +379,24 @@ def check(run, args):
 
 
 def ship(run, args):
-    evidence = text_of(args.evidence, "The evidence")
-    with state.locked(run.folder):
-        run.load()
-        run.need()
-        item = run.item(args.item, "doing")
-        path, branch = Path(item["worktree"]), item["branch"]
-        landed = work.ship(run.root, path, run.data["base"], item["verified"])
-        item.update(status="shipped", commit=landed.commit, evidence=evidence, note="", closed=time.time())
-        run.save()
-    goal = run.contract["stop"]["goal_check"]
-    met = bool(goal) and work.passes(path, goal, beat=lambda: state.beat(run.folder))
-    with state.locked(run.folder):
-        run.load()
-        work.drop_shipped(run.root, path, branch)
-        run.item(args.item, "shipped")["worktree"] = ""
-        run.data["goal_met"] = met
-        run.save()
-    return f"Shipped {landed.commit[:10]}: {landed.note}.\n{tell(run)}"
+    run.need()
+    evidence, item = text_of(args.evidence, "The evidence"), run.item(args.item, "doing")
+    path = Path(item["worktree"])
+    run.follow_owner()
+    if not (item["shipping"] and work.contains(run.root, work.ref(work.LINE), item["shipping"])):
+        item["shipping"] = work.ready(run.root, path, run.data["base"], item["verified"])
+        run.save()  # should this be cut off, the next `ship` sees that the commit was collected
+    work.collect(run.root, item["shipping"])
+    landed = work.land(run.root, run.data["base"])
+    item.update(status="shipped", commit=item["shipping"], evidence=evidence, note="", closed=time.time())
+    run.data["goal_met"] = item["goal_met"]
+    run.save()
+    review = "pull-request" in run.contract["allowed"]
+    kept = work.close_work(run.root, path, item["branch"], keep=review)
+    item.update(worktree="", note=f"later changes were not shipped: {kept.text}" if kept.branch else "")
+    run.save()
+    branch = f"\nBranch for its pull request: {item['branch']}" if review else ""
+    return f"Shipped {item['commit'][:10]}: {landed.note}.{branch}\n{tell(run)}"
 
 
 def block(run, args):
@@ -355,14 +443,16 @@ def for_you(run, args):
 def resume(run, args):
     run.need()
     if run.data["session"] != args.session:
-        if state.alive(run.folder):
+        if run.alive:
             raise Problem("The run is still running in another session")
         state.remember(args.session, run.root)
-        state.forget(run.data["session"])
         run.data["session"] = args.session
-    away = time.time() - (state.last_beat(run.folder) or time.time())
-    if away > state.STALE:
-        run.data["paused"] += away
+    now = time.time()
+    last = state.last_beat(run.folder) or now
+    left = last if now - last > state.STALE else run.data["released"]
+    if left:
+        run.data["paused"] += now - left
+    run.data["released"] = None
     state.beat(run.folder)
     run.save()
     return f"{terms.summary(run.contract)}\n\n{items(run)}\n\n{tell(run)}"
@@ -380,7 +470,7 @@ def status(run, args):
         return "No run has been started here."
     if not run.running:
         return f"The last run stopped: {run.data['stop_reason']}\nReport: {run.data['report']}"
-    pulse = "working" if state.alive(run.folder) else "interrupted, it can be resumed"
+    pulse = "working" if run.alive else "interrupted, it can be resumed"
     return f"{terms.summary(run.contract)}\n\nState: {pulse}\n{items(run)}\n\n{tell(run)}"
 
 
@@ -402,7 +492,7 @@ def show_report(run, args):
     return Path(run.data["report"]).read_text(encoding="utf-8")
 
 
-SLOW = (baseline, check, ship)  # these hold the lock only while they record a result
+SLOW = (baseline, check)  # these hold the lock only while they record a result
 READS = (status, show_decision, show_report)
 
 
@@ -471,5 +561,12 @@ def main(words=None):
     return 0
 
 
+def leave(number, frame):
+    """Ended from outside: unwind, so that running checks and their worktree go too."""
+    raise SystemExit(128 + number)
+
+
 if __name__ == "__main__":
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, leave)
     sys.exit(main())

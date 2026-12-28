@@ -19,7 +19,7 @@ STOP = {
     "no_progress_items": 3,
     "blocked_on_owner": True,
 }
-FIELDS = ("goal", "job", "source", "checks", "allowed", "stop")
+FIELDS = ("goal", "job", "source", "checks", "allowed", "stop", "base")
 
 
 class Invalid(ValueError):
@@ -87,6 +87,8 @@ def problems(data):
     checks = data.get("checks")
     if not isinstance(checks, list) or not checks or not all(is_text(check) for check in checks):
         found.append("checks needs at least one command")
+    if not isinstance(data.get("base", ""), str):
+        found.append("base must be the name of a branch")
     allowed = data.get("allowed", [])
     if not isinstance(allowed, list):
         found.append("allowed must be a list")
@@ -110,6 +112,7 @@ def complete(data):
         "checks": list(data["checks"]),
         "allowed": sorted(set(data.get("allowed", []))),
         "stop": {**STOP, **data.get("stop", {})},
+        "base": data.get("base", "").strip(),
     }
 
 
@@ -141,6 +144,7 @@ def summary(contract):
         f"Job: {contract['job']}",
         f"Work from: {source['kind']}" + (f" ({source['location']})" if source["location"] else ""),
         "Checks before anything lands: " + "; ".join(f"`{check}`" for check in contract["checks"]),
+        f"Finished work goes to: the local branch `{contract['base']}`",
         "May also: " + ("; ".join(allowed) if allowed else "nothing leaves this computer"),
         "Stops when any of these is true:",
         *(f"- {line}" for line in stops(contract["stop"])),

@@ -35,3 +35,16 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install pytest && python -m pytest tests -q
       - run: python build.py
+
+  autopilot:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        python: ['3.9', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest pytest-xdist && python -m pytest plugins/autopilot/tests -q -n auto

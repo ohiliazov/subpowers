@@ -14,7 +14,7 @@ def message(run, session):
             f"This session holds an autopilot run in {run.root}. Load the skill autopilot:autopilot and go on.\n\n"
             f"{autopilot.status(run, None)}"
         )
-    if state.alive(run.folder):
+    if run.alive:
         return (
             f"An autopilot run is working in {run.root} in another session. Do not start or resume one here, and leave "
             f"its worktrees in {state.FOLDER}/worktrees alone."

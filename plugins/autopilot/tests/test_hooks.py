@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 
+import goodbye
 import keep_going
 import owner
 import permissions
@@ -11,7 +12,13 @@ import welcome_back
 from conftest import ROOT, in_process
 from test_autopilot import Pilot
 
-MAINS = {"keep_going": keep_going, "owner": owner, "permissions": permissions, "welcome_back": welcome_back}
+MAINS = {
+    "goodbye": goodbye,
+    "keep_going": keep_going,
+    "owner": owner,
+    "permissions": permissions,
+    "welcome_back": welcome_back,
+}
 
 
 def hook(name, payload):
@@ -89,6 +96,26 @@ def test_being_sent_back_without_any_progress_ends_the_run(started):
     assert started.run["status"] == "stopped"
 
 
+def test_talking_is_not_progress(started):
+    started("add", "Write")
+    for number in range(6):
+        started("log", f"Still waiting {number}")
+        started("for-you", f"Look at {number}")
+        assert "Continue" in stop(started.repo)["reason"]
+    assert "No progress" in stop(started.repo)["reason"]
+
+
+def test_a_background_command_is_waited_for(started):
+    started("add", "Write")
+    for _ in range(10):
+        assert (
+            stop(started.repo, background_tasks=[{"type": "shell", "status": "running", "command": "npm test"}]) is None
+        )
+    for server in ("npm run dev", "npm start", "vite", "tail -f log", "python -m http.server", "docker compose up"):
+        assert stop(started.repo, background_tasks=[{"type": "shell", "status": "running", "command": server}]), server
+        started("add", server)
+
+
 def test_recorded_progress_resets_that_count(started):
     for number in range(10):
         started("add", f"Item {number}")
@@ -103,12 +130,19 @@ def test_a_damaged_state_lets_the_session_end_and_says_so(started):
 # -- the owner's words
 
 
-@pytest.mark.parametrize("prompt", ["/autopilot:autopilot stop", "/autopilot stop it is late"])
+@pytest.mark.parametrize("prompt", ["/autopilot:autopilot stop", " /autopilot stop\n", "/autopilot stop: it is late"])
 def test_the_owner_stops_the_run_by_command(started, prompt):
     found = hook("owner", {"session_id": "s2", "cwd": str(started.repo), "prompt": prompt})
     assert started.run["status"] == "stopped"
     assert "reports/" in found["hookSpecificOutput"]["additionalContext"]
     assert stop(started.repo) is None
+
+
+def test_a_goal_that_starts_with_stop_is_not_a_stop(started):
+    prompt = "/autopilot:autopilot stop the cart from charging twice"
+    found = hook("owner", {"session_id": "s1", "cwd": str(started.repo), "prompt": prompt})
+    assert started.run["status"] == "running"
+    assert "`/autopilot:autopilot stop`" in found["hookSpecificOutput"]["additionalContext"]
 
 
 @pytest.mark.parametrize("prompt", ["stop", "/autopilot:autopilot status", "how does /autopilot stop work?"])
@@ -135,6 +169,9 @@ def test_approving_asks_the_owner_and_shows_the_contract(pilot, draft):
         ("python3 /x/autopilot.py approve {} --session s1 && echo x", {}),
         ("python3 /x/autopilot.py approve {} --session s1", {"agent_id": "a1"}),
         ("bash -c 'python3 /x/autopilot.py approve {} --session s1'", {}),
+        ('AP=/x/autopilot.py; python3 "$AP" approve {} --session s1', {}),
+        ('autopilot() {{ python3 "/x/autopilot.py" "$@"; }}\nautopilot approve {} --session s1', {}),
+        ("alias ap='python3 /x/autopilot.py'; ap approve {} --session s1", {}),
     ],
 )
 def test_an_approval_that_is_not_the_owners_is_denied(pilot, draft, command, more):
@@ -143,6 +180,18 @@ def test_an_approval_that_is_not_the_owners_is_denied(pilot, draft, command, mor
 
 def test_only_the_owner_stops(started):
     assert bash(started.repo, "python3 /x/autopilot.py stop --reason done")
+    assert bash(started.repo, 'AP=/x/autopilot.py; python3 "$AP" stop')
+    assert not bash(started.repo, "python3 /x/autopilot.py log 'Told the worker to stop and approve nothing'")
+
+
+def test_an_answer_counts_only_for_the_call_it_was_given_to(pilot, draft):
+    digest = pilot.draft(draft)
+    command = f"python3 /x/autopilot.py approve {digest} --session s1"
+    assert ask(pilot.repo, "Bash", {"command": command})["permissionDecision"] == "ask"
+    assert ask(pilot.repo, "Bash", {"command": "ls"}) is None
+    pilot("approve", digest, "--session", "s1", ok=False)
+    ask(pilot.repo, "Bash", {"command": command})
+    pilot("approve", digest, "--session", "s1")
 
 
 # -- what a run may do
@@ -179,6 +228,17 @@ OUTWARD = [
     "git update-ref refs/heads/main HEAD",
     "git branch -f main HEAD",
     "cat > .autopilot/run.json",
+    *("rm -rf .autopilot", "echo x > app.txt", "sed -i '' s/one/two/ app.txt", "git add -A"),
+    *("# it's ready\ngit push origin main", "cat > /tmp/a.md <<'EOF'\nDon't\nEOF\ngit push origin main"),
+    *("bash -lc 'git push'", "if git push origin main; then echo ok; fi", "{ git push; }"),
+    *("sudo -u me git push", "env -u X git push", "git fetch origin main:main"),
+    *("./deploy.sh", "bash scripts/deploy.sh", "npm run deploy:prod", "rsync -av dist/ pi:/srv/app"),
+    *("aws s3 sync dist s3://b", "gcloud run deploy x", "cdk deploy", "npx vercel --prod", "npx wrangler deploy"),
+    *("python -m twine upload dist/*", "uv run twine upload dist/*", "docker buildx build --push -t x ."),
+    *("docker compose -f a.yml push", "docker --context pi compose up -d", "kubectl --context prod -n web apply -f x"),
+    *("curl -sX POST https://example.com", "curl -sXPOST https://example.com", "curl -sd '{}' https://example.com"),
+    *("wget --post-data=a=b https://example.com", "curl -d http://localhost https://example.com"),
+    *("gh -R a/b pr merge 3", "gh api graphql -f query='mutation { x }'", "jira issue delete A-1"),
 ]
 LOCAL = [
     "git status",
@@ -202,6 +262,14 @@ LOCAL = [
     "python3 /x/autopilot.py next",
     "python3 /x/autopilot.py for-you 'Run git push origin main'",
     "echo 'unbalanced",
+    *("python3 /x/autopilot.py for-you 'Run `git push origin main` yourself'", "git commit -m 'Explain `git push`'"),
+    "cat > /tmp/d.md <<'EOF'\nDeploy:\ngit push origin main\nssh pi\nEOF",
+    *("gh api -X GET search/issues -f q=x", "gh api graphql -f query='{ viewer { login } }'", "gh pr checkout 3"),
+    *("gh run download 3", "gh -R a/b pr view 3", "wget -T 10 https://example.com", "git stash list"),
+    *("git remote update", "acli jira workitem comment list --key A-1", "aws s3 ls", "vercel dev", "npx wrangler dev"),
+    *("cat scripts/deploy.sh", "python tests/test_deploy.py", "npm test -- deploy.test.ts", "rsync -a a/ b/"),
+    *("curl -G -d a=b https://example.com", "curl -s -o out -H 'A: b' https://example.com"),
+    *("kubectl rollout status deploy/x", "docker compose up -d", "git fetch origin", "npm run build 2>&1 | tail -3"),
 ]
 
 
@@ -212,8 +280,10 @@ def test_what_leaves_the_computer_is_denied(started, command):
 
 
 @pytest.mark.parametrize("command", LOCAL)
-def test_local_work_is_not_in_the_way(started, tmp_path, command):
-    assert not bash(tmp_path, command)
+def test_local_work_is_not_in_the_way(started, command):
+    started("add", "Write")
+    started("next")
+    assert ask(started.run["items"][0]["worktree"], "Bash", {"command": command}) is None
 
 
 @pytest.mark.parametrize("command", OUTWARD)
@@ -228,7 +298,8 @@ def allowing(pilot, draft, *names):
 
 def test_an_allowed_push_is_only_the_default_branch(pilot, draft):
     repo = allowing(pilot, draft, "push")
-    assert not bash(repo, "git push origin main")
+    for command in ("git push origin main", "git push origin main 2>&1 | tail -3", "git push origin main > /tmp/log"):
+        assert not bash(repo, command), command
     for command in (
         "git push",
         "git push --force origin main",
@@ -251,14 +322,26 @@ def test_allowed_pull_requests_use_the_run_branches(pilot, draft):
         assert bash(repo, command), command
 
 
+MORE_READS = (
+    "mcp__plugin_playwright_playwright__browser_navigate",
+    "mcp__jira__get_comment",
+    "mcp__jira__jira_get_issue",
+    "mcp__gitlab__get_merge_request",
+    "mcp__github__get_workflow_run",
+    "mcp__context7__resolve-library-id",
+)
+
+
 def test_connector_tools(started):
-    for tool in ("mcp__jira__getJiraIssue", "mcp__x__search_issues", "mcp__Claude_Browser__computer"):
+    for tool in ("mcp__jira__getJiraIssue", "mcp__x__search_issues", "mcp__Claude_Browser__computer", *MORE_READS):
         assert not denied(started.repo, tool, {}), tool
     for tool in (
         "mcp__slack__send_message",
         "mcp__jira__transitionJiraIssue",
         "mcp__jira__addCommentToJiraIssue",
         "mcp__x__get_and_delete",
+        "mcp__x__status_update",
+        "mcp__x__run_query",
         "mcp__x__frobnicate",
     ):
         assert denied(started.repo, tool, {}), tool
@@ -296,7 +379,14 @@ def test_the_owner_checkout_is_not_committed_to(started):
     path = started.run["items"][0]["worktree"]
     for command in ("git commit -am x", "git stash", f"cd {path} && git -C {started.repo} rebase main"):
         assert bash(started.repo, command), command
-    for command in (f"cd {path} && git commit -am x", f"git -C {path} merge main", "git log"):
+    for command in (f"rm -rf {path}", f"git worktree remove --force {path}", "cd .. && rm -rf shop/.autopilot"):
+        assert bash(started.repo, command), command
+    for command in (
+        f"cd {path} && git commit -am x",
+        f"cd {path} && rm app.txt && echo x > b.txt",
+        f"git -C {path} merge main",
+        "git log",
+    ):
         assert not bash(started.repo, command), command
 
 
@@ -306,7 +396,63 @@ def test_a_damaged_state_still_denies_what_leaves(started):
     assert not bash(started.repo, "git log")
 
 
+@pytest.mark.parametrize("text", ["{}", '{"status": "running"}'])
+def test_an_incomplete_state_still_denies_what_leaves(started, text):
+    (started.folder / "run.json").write_text(text)
+    assert bash(started.repo, "git push origin main")
+
+
+def test_a_crash_of_the_check_lets_nothing_through(started, monkeypatch):
+    def broken(*args):
+        raise KeyError("surprise")
+
+    monkeypatch.setattr(permissions, "run_problem", broken)
+    assert bash(started.repo, "ls")
+    assert ask(started.repo, "Bash", {"command": "ls"}, session="other") is None
+
+
+# -- agents that outlive their run
+
+
+def test_an_agent_stays_bound_after_the_owner_stops_the_run(pilot, draft):
+    repo = allowing(pilot, draft, "push")
+    assert not bash(repo, "git push origin main", agent_id="a1")
+    hook("owner", {"session_id": "s1", "cwd": str(repo), "prompt": "/autopilot:autopilot stop"})
+    assert bash(repo, "git push origin main", agent_id="a1")
+    assert bash(repo, "git commit -am x", agent_id="a1")
+    assert not bash(repo, "ls", agent_id="a1")
+    assert ask(repo, "Bash", {"command": "git push origin main"}) is None
+    assert ask(repo, "Bash", {"command": "git push origin main"}, agent_id="later") is None
+
+
+def test_working_agents_keep_the_run_alive(started):
+    started.age(state.STALE + 60)
+    bash(started.repo, "ls", agent_id="a1")
+    started("resume", "--session", "s2", ok=False)
+
+
+def test_a_session_that_lost_the_run_may_do_nothing_outside(pilot, draft):
+    repo = allowing(pilot, draft, "push")
+    pilot.age(state.STALE + 60)
+    pilot("resume", "--session", "s2")
+    assert bash(repo, "git push origin main")
+    assert bash(repo, "python3 /x/autopilot.py ship 1 --evidence x")
+    assert not bash(repo, "python3 /x/autopilot.py status")
+    assert not bash(repo, "git push origin main", session="s2")
+    assert stop(repo) is None
+    assert ask(repo, "Bash", {"command": "git push origin main"}) is None
+
+
 # -- coming back
+
+
+def test_a_session_that_ends_frees_its_run(started):
+    hook("goodbye", {"session_id": "other", "cwd": str(started.repo)})
+    started("resume", "--session", "s2", ok=False)
+    hook("goodbye", {"session_id": "s1", "cwd": str(started.repo), "reason": "clear"})
+    found = hook("welcome_back", {"session_id": "s2", "cwd": str(started.repo), "source": "clear"})
+    assert "interrupted" in found["hookSpecificOutput"]["additionalContext"]
+    started("resume", "--session", "s2")
 
 
 def test_an_interrupted_run_is_offered(started):
@@ -337,7 +483,7 @@ def test_nothing_is_said_without_a_run(repo, tmp_path):
 def test_every_hook_runs_as_its_own_process(started):
     manifest = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
     commands = [each["command"] for groups in manifest.values() for group in groups for each in group["hooks"]]
-    assert len(commands) == 4
+    assert len(commands) == 5
     for command in commands:
         done = subprocess.run(
             command,

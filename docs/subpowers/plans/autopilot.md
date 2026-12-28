@@ -205,10 +205,10 @@ Every command runs from the repository root.
 **Satisfies:** the marketplace goal, and the contract's rule that every plugin has an init skill
 **Files:** Modify `.claude-plugin/marketplace.json`, `README.md`, `.github/workflows/validate.yml`, `.claude/subpowers.md`
 
-- [ ] Add the marketplace entry, README row, CI job on Python 3.9 and 3.13, test command and gate
-- [ ] Verify: `python3 scripts/validate.py` → expect OK, `uvx prek run --all-files` → expect all Passed, and an install
+- [x] Add the marketplace entry, README row, CI job on Python 3.9 and 3.13, test command and gate
+- [x] Verify: `python3 scripts/validate.py` → expect OK, `uvx prek run --all-files` → expect all Passed, and an install
   from the local marketplace into an empty `CLAUDE_CONFIG_DIR` → expect all three plugins enabled
-- [ ] Phase close: an independent review of the whole diff, saved as an audit. Pushing waits for the owner.
+- [x] Phase close: an independent review of the whole diff, saved as an audit. Pushing waits for the owner.
 
 ## Corrections
 
@@ -220,3 +220,8 @@ Every command runs from the repository root.
   `/autopilot:autopilot stop`, because an agent must not be able to stop it. A session sent back six times without
   recording anything also ends the run, as the always-on "no progress" condition.
 - 2026-12-28: AC5 and the evidence for items are stored in `run.json`; `decisions.md` and `for-you.md` are written from it.
+- 2026-12-28: task 8 was done before task 7. The live runs need the owner's own approval in the permission prompt: a
+  script that approved for them was denied, rightly, and `approve` now refuses to start without that prompt.
+- 2026-12-28: the review found 20 problems, all fixed (`docs/subpowers/audits/2026-12-28-autopilot-review.md`). It added
+  `shell.py`, `outward.py`, a `SessionEnd` hook (`goodbye.py`), and `base` in the contract. Checks and the goal now run
+  in a worktree outside the checkout.

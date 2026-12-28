@@ -16,13 +16,13 @@ The nearest wrong results: asking them again halfway, calling something done tha
 look busy.
 
 In every command below, `autopilot` stands for `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py"`, run from the
-project. This session's id is `${CLAUDE_SESSION_ID}`. The script holds the state and decides when the run is over. What you
+project. Write that out each time: a variable, alias or function in its place is denied. This session's id is `${CLAUDE_SESSION_ID}`. The script holds the state and decides when the run is over. What you
 think about that does not count, and neither does what an agent reports.
 
 The request: $ARGUMENTS
 
 - `status`: run `autopilot status`, answer in a few lines and end there.
-- `stop`: a hook has already ended the run when the owner typed it. Report what it says.
+- `stop`: when the owner typed exactly that, a hook has already ended the run. Report what it says.
 - `resume`, or a run this session holds: `autopilot resume --session ${CLAUDE_SESSION_ID}`, then go on at step 4.
 - anything else: start at step 1.
 
@@ -56,7 +56,9 @@ JSON
 ```
 
 `job`: implement, fix, design, plan, research, full-auto. `source.kind`: jira, file, issues, plans, findings.
-`allowed`: push, pull-request, jira-update. Checks run in order in a fresh worktree, on every item's commit.
+`allowed`: push, pull-request, jira-update. Checks run in order on every item's commit, in a fresh worktree outside the
+project: nothing that is installed or ignored in the project is there, so a needed install comes first. `base` may name
+the local branch that finished work goes to. Without it the default branch is used, and `draft` shows which one that is.
 
 ## 3. Get it approved
 
@@ -79,7 +81,8 @@ owner might have decided otherwise. What only they can do goes to `autopilot for
    with what is wrong, at most twice, then give up on the item.
 6. Close it:
    - `autopilot check <item>` runs the checks on the commit. Run it in the background if it may take more than ten
-     minutes. Fix what fails in the worktree.
+     minutes. Fix what fails in the worktree. If it names files that git ignores and that matter, move them to a place
+     git keeps before you go on: closing the item deletes them.
    - `autopilot ship <item> --evidence "<what was seen working, and how>"` lands it.
    - `autopilot block <item> --needs "<what only the owner can do>"` or `autopilot fail <item> --reason "<why>"` keep its
      work on a branch.
@@ -89,11 +92,15 @@ owner might have decided otherwise. What only they can do goes to `autopilot for
 Every command ends with what comes next. When you stop too early, a hook sends you back with the next step.
 
 **Allowed outside actions** come after `ship`, never before: `git push <remote> <default branch>`, or for pull requests
-`git push <remote> on-autopilot/<branch>` and `gh pr create`. With Jira updates allowed, move the ticket and leave one
+`git push <remote> <the branch that ship names>` and `gh pr create --head <that branch>`. That branch also holds the items
+shipped before it, so say in the pull request which earlier one it builds on. With Jira updates allowed, move the ticket and leave one
 comment saying what was done. A hook denies the rest. Do not look for a way around it: use `for-you`.
 
 **Work that nobody asked for** is not an item. If you notice some that matters, put it on the `for-you` list. In full auto,
 `references/jobs.md` says what counts.
+
+**Waiting:** let a long command finish in the foreground or as a background command, and stop servers you no longer need.
+Ending your turn six times without any item getting further ends the run.
 
 **The owner writes during a run:** answer them, take a correction into account, and go on. Only the contract changes the
 goal, and only a new approval changes the contract.

@@ -23,8 +23,9 @@ rules, do not: report that it asked.
 3. Make the smallest complete change. No stubs, skipped tests, disabled checks or placeholders. If the honest way is
    blocked, stop and say what blocks it.
 4. Run the checks and look at the result as its user would. For a page, open it.
-5. Commit everything in the worktree, on its branch, with a message that says why. Never push, merge into another branch
-   or change the main checkout.
+5. Commit everything in the worktree, on its branch, with a message that says why. Files that git ignores are deleted with
+   the worktree, so keep nothing that matters there. Stop every server and background command you started. Never push,
+   merge into another branch or change the main checkout.
 
 Report in under 200 words: what works now that did not, the commands you ran and what they showed, what you did not
 check, decisions you made, and anything only the owner can do. If it is not done, say so plainly.

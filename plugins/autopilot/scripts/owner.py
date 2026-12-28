@@ -9,13 +9,20 @@ import autopilot
 import state
 from events import context, event, nearby, own, reply
 
-STOP = re.compile(r"\s*/autopilot(?::autopilot)?\s+stop\b[\s:,.]*(.*)", re.DOTALL)
+STOP = re.compile(r"\s*/autopilot(?::autopilot)?\s+stop\s*(?:[.!]*|[:,]\s*(.*))\s*", re.DOTALL)
+PERHAPS = re.compile(r"\s*/autopilot(?::autopilot)?\s+stop\s")
+
+UNCLEAR = (
+    "An autopilot run is going on, and this did not stop it. Tell the owner: to stop it, type "
+    "`/autopilot:autopilot stop`, with a reason after a colon if they like."
+)
 
 
 def main():
     payload = event()
-    said = STOP.fullmatch(str(payload.get("prompt", "")))
-    root = said and (own(payload) or nearby(payload))
+    prompt = str(payload.get("prompt", ""))
+    said = STOP.fullmatch(prompt)
+    root = (said or PERHAPS.match(prompt)) and (own(payload) or nearby(payload))
     if not root:
         return 0
     try:
@@ -24,7 +31,10 @@ def main():
             run.load()
             if not run.running:
                 return 0
-            text = autopilot.stop(run, argparse.Namespace(reason=said[1]))
+            if not said:
+                context("UserPromptSubmit", UNCLEAR)
+                return 0
+            text = autopilot.stop(run, argparse.Namespace(reason=said[1] or ""))
             run.data["announced"] = True
             run.save()
             state.forget(run.data["session"])

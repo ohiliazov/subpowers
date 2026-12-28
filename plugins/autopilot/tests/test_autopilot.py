@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -26,8 +27,13 @@ class Pilot:
         return self("draft", text=json.dumps(contract)).split("approve ")[1].split()[0]
 
     def start(self, contract, session="s1"):
-        self("approve", self.draft(contract), "--session", session)
+        self.approve(self.draft(contract), session)
         self("baseline")
+
+    def approve(self, digest, session="s1", ok=True):
+        """The owner says yes: the hook showed them this contract, and its command runs."""
+        state.show(session, self.repo, digest)
+        return self("approve", digest, "--session", session, ok=ok)
 
     @property
     def run(self):
@@ -81,8 +87,8 @@ def test_a_bad_draft_is_refused(pilot, draft):
 def test_approval_is_for_the_contract_that_was_shown(pilot, draft):
     old = pilot.draft(draft)
     pilot.draft({**draft, "goal": "Something else"})
-    pilot("approve", old, "--session", "s1", ok=False)
-    pilot("approve", old[:3], "--session", "s1", ok=False)
+    pilot.approve(old, ok=False)
+    pilot.approve(old[:3], ok=False)
     assert pilot.run is None
 
 
@@ -130,7 +136,7 @@ def test_commands_work_from_inside_a_worktree(started):
 
 
 def test_a_failing_start_becomes_the_first_item(pilot, draft):
-    pilot("approve", pilot.draft({**draft, "checks": ["test -f fixed.txt"]}), "--session", "s1")
+    pilot.approve(pilot.draft({**draft, "checks": ["test -f fixed.txt"]}))
     pilot("add", "Later")
     pilot("baseline")
     assert [item["title"] for item in pilot.run["items"]] == ["Make the checks pass", "Later"]
@@ -186,6 +192,8 @@ def test_a_live_run_refuses_a_second(started, draft):
 
 def test_starts_at_the_same_moment_give_one_run(pilot, draft):
     digest = pilot.draft(draft)
+    for name in ("s1", "s2", "s3"):
+        state.show(name, pilot.repo, digest)
     command = [sys.executable, str(SCRIPT), "approve", digest, "--session"]
     both = [
         subprocess.Popen([*command, name], cwd=pilot.repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -203,7 +211,7 @@ def test_an_interrupted_run_is_resumed_with_its_work(started):
     assert "Write" in started("resume", "--session", "s2")
     assert started.run["session"] == "s2"
     assert started.run["paused"] >= state.STALE + 3600
-    assert state.project_of("s2") == started.repo and state.project_of("s1") is None
+    assert state.project_of("s2") == started.repo
     started("next")
     assert (path / "half.txt").exists()
 
@@ -271,3 +279,145 @@ def test_outside_a_repository(tmp_path):
         env=dict(os.environ),
     )
     assert done.returncode == 1 and "git repository" in done.stderr
+
+
+def test_nothing_starts_that_the_owner_was_not_shown(pilot, draft):
+    digest = pilot.draft(draft)
+    assert "owner" in pilot("approve", digest, "--session", "s1", ok=False)
+    state.show("s2", pilot.repo, digest)
+    pilot("approve", digest, "--session", "s1", ok=False)
+    state.show("s1", pilot.repo, "0" * 12)
+    pilot("approve", digest, "--session", "s1", ok=False)
+    assert pilot.run is None
+
+
+def test_one_yes_starts_one_run(pilot, draft):
+    digest = pilot.draft(draft)
+    pilot.approve(digest)
+    pilot("stop")
+    pilot("approve", digest, "--session", "s1", ok=False)
+
+
+def test_the_owner_sees_which_branch_work_goes_to(pilot, draft):
+    assert "`main`" in pilot("draft", text=json.dumps(draft))
+    git(pilot.repo, "branch", "develop")
+    pilot.start({**draft, "base": "develop"})
+    assert pilot.run["base"] == "develop"
+    pilot("stop")
+    assert "nowhere" in pilot("draft", text=json.dumps({**draft, "base": "nowhere"}), ok=False)
+
+
+def test_a_crash_while_shipping_is_picked_up(started, monkeypatch):
+    item = started.do("Write")
+    save, calls = autopilot.Run.save, []
+
+    def dies_after_landing(run):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        save(run)
+
+    monkeypatch.setattr(autopilot.Run, "save", dies_after_landing)
+    with pytest.raises(KeyboardInterrupt):
+        started("ship", item, "--evidence", "ok")
+    monkeypatch.setattr(autopilot.Run, "save", save)
+    assert (started.repo / "1.txt").exists() and started.run["items"][0]["status"] == "doing"
+    started("ship", item, "--evidence", "ok")
+    assert started.run["items"][0]["status"] == "shipped"
+
+
+def test_a_failed_ship_is_not_taken_for_a_landed_one(started):
+    started("add", "Write")
+    started("next")
+    started("check", "1")
+    for _ in range(2):
+        assert "nothing" in started("ship", "1", "--evidence", "ok", ok=False)
+
+
+def test_the_run_ends_when_a_worktree_is_gone(started):
+    started("add", "Write")
+    started("next")
+    shutil.rmtree(started.run["items"][0]["worktree"])
+    started("stop")
+    assert started.run["status"] == "stopped"
+
+
+def test_the_run_ends_when_work_cannot_be_closed_or_landed(started, monkeypatch):
+    started("add", "Write")
+    started("next")
+
+    def broken(*args, **more):
+        raise state.Problem("the disk is full")
+
+    monkeypatch.setattr(autopilot.work, "close_work", broken)
+    monkeypatch.setattr(autopilot.work, "land", broken)
+    started("stop")
+    assert started.run["status"] == "stopped"
+    assert "the disk is full" in next((started.folder / "reports").iterdir()).read_text()
+
+
+def test_the_owner_is_told_when_their_removal_was_followed(started):
+    started("ship", started.do("Write"), "--evidence", "ok")
+    git(started.repo, "reset", "-q", "--hard", "HEAD~1")
+    started("add", "More")
+    started("next")
+    started("stop")
+    assert not (started.repo / "1.txt").exists()
+    assert "on-autopilot/removed/" in (started.folder / "for-you.md").read_text()
+
+
+def test_a_pull_request_has_a_branch_until_the_run_ends(pilot, draft):
+    pilot.start({**draft, "allowed": ["pull-request"]})
+    text = pilot("ship", pilot.do("Write"), "--evidence", "ok")
+    branch = pilot.run["items"][0]["branch"]
+    assert branch in text and git(pilot.repo, "rev-parse", branch) == git(pilot.repo, "rev-parse", "main")
+    pilot("stop")
+    assert git(pilot.repo, "branch", "--list", branch) == ""
+
+
+def test_checks_that_keep_failing_end_the_attempts(pilot, draft):
+    pilot.start({**draft, "checks": ["! test -f bad.txt"]})
+    pilot("add", "Write")
+    pilot("next")
+    path = state.Path(pilot.run["items"][0]["worktree"])
+    (path / "bad.txt").write_text("a")
+    git(path, "add", ".")
+    git(path, "commit", "-qm", "Bad")
+    for _ in range(autopilot.TRIES):
+        assert "exited 1" in pilot("check", "1", ok=False)
+    assert "`fail` it" in pilot("check", "1", ok=False)
+
+
+def test_a_terminated_check_leaves_nothing_running(pilot, draft):
+    pilot.start({**draft, "checks": ["if test -f 1.txt; then echo $$ > $PIDFILE; exec sleep 60; fi"]})
+    pilot("add", "Write")
+    pilot("next")
+    path = state.Path(pilot.run["items"][0]["worktree"])
+    (path / "1.txt").write_text("a")
+    git(path, "add", ".")
+    git(path, "commit", "-qm", "A")
+    pidfile = pilot.repo.parent / "pid"
+    process = subprocess.Popen(
+        [sys.executable, str(SCRIPT), "check", "1"], cwd=pilot.repo, env={**os.environ, "PIDFILE": str(pidfile)}
+    )
+    end = time.monotonic() + 20
+    while not (pidfile.exists() and pidfile.read_text().strip()) and time.monotonic() < end:
+        time.sleep(0.05)
+    process.terminate()
+    assert process.wait(timeout=20) != 0
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pidfile.read_text()), 0)
+    assert git(pilot.repo, "worktree", "list").count("\n") == 1
+
+
+def test_an_incomplete_state_is_named(started):
+    (started.folder / "run.json").write_text("{}")
+    assert "run.json" in started("status", ok=False)
+
+
+def test_a_released_run_can_be_resumed_at_once(started):
+    run = autopilot.Run(started.repo)
+    run.release()
+    assert "interrupted" in started("status")
+    started("resume", "--session", "s2")
+    assert started.run["session"] == "s2" and started.run["released"] is None

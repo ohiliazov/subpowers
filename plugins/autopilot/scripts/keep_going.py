@@ -3,13 +3,19 @@
 
 import hashlib
 import json
+import re
 import sys
 
 import state
 from autopilot import Run
 from events import event, own, reply
 
-PATIENCE = 6  # times a session is sent back without recording anything
+PATIENCE = 6  # times a session is sent back without the work getting any further
+# Commands that serve or follow something and never finish, so waiting for them would never end.
+ENDLESS = re.compile(
+    r"\b(dev|serve|server|start|watch|runserver|uvicorn|gunicorn|vite|storybook|preview|nodemon)\b"
+    r"|--watch|http\.server|\btail\s+-\w*[fF]|\bcompose\b.*\bup\b"
+)
 
 
 def resting(payload):
@@ -17,13 +23,18 @@ def resting(payload):
     for task in payload.get("background_tasks") or []:
         if task.get("status") not in (None, "running", "pending"):
             continue
-        if "agent" in str(task.get("type", "")).lower() or "autopilot.py" in str(task.get("command", "")):
+        command = str(task.get("command", ""))
+        if "agent" in str(task.get("type", "")).lower() or "autopilot.py" in command:
+            return True
+        if command and not ENDLESS.search(command):
             return True
     return False
 
 
 def facts(data):
-    known = {key: value for key, value in data.items() if key != "nudges"}
+    """What counts as getting further. Notes and decisions do not: writing them could go on for ever."""
+    items = [[item[key] for key in ("id", "status", "verified", "tries")] for item in data["items"]]
+    known = {"items": items, "baseline": data["baseline"], "source": data["source"]["empty_looks"]}
     return hashlib.sha256(json.dumps(known, sort_keys=True).encode()).hexdigest()
 
 
@@ -31,7 +42,7 @@ def reason_to_stop(answer, count):
     if answer.stop:
         return answer.text
     if count > PATIENCE:
-        return f"No progress: the session was sent back to work {PATIENCE} times and recorded nothing"
+        return f"No progress: the session was sent back to work {PATIENCE} times and no item got further"
     return None
 
 
@@ -63,6 +74,8 @@ def main():
     try:
         run = Run(root)
         if run.data is None or run.data["session"] != payload["session_id"] or run.data["announced"]:
+            if resting(payload):
+                return 0  # its agents stay under the run's rules until they are done
             state.forget(payload["session_id"])
             return 0
         if run.running and resting(payload):

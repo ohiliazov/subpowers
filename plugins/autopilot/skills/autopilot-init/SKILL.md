@@ -18,7 +18,7 @@ It needs Python 3.9+, git, and macOS or Linux.
 2. **Find the checks** in `.claude/subpowers.md` if there is one, then the package manifest, `Makefile`, CI workflow and
    README: tests, types, lint, build.
 3. **Try them where a run will**, in a fresh worktree without the user's installed packages or ignored files:
-   `git worktree add --detach <temporary folder>`, run the commands there, then `git worktree remove --force` it. When
+   `git worktree add --detach <temporary folder outside the project>`, run the commands there, then `git worktree remove --force` it. When
    one needs a first step, such as installing locked dependencies, that step becomes the first check. Never run anything
    that deploys, publishes, migrates or deletes, and never copy secrets into the worktree: name what is missing.
 4. **Look at the sources of work**, reading only:

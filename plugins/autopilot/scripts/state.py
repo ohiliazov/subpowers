@@ -12,6 +12,7 @@ from pathlib import Path
 
 FOLDER = ".autopilot"
 STALE = 45 * 60
+KEPT = 30 * 24 * 3600
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
@@ -108,27 +109,78 @@ def alive(folder, now=None):
     return last is not None and (time.time() if now is None else now) - last <= STALE
 
 
-def session_file(session):
-    if not isinstance(session, str) or not SESSION.fullmatch(session):
-        return None
+def home():
+    """What belongs to sessions and not to a project, and the worktrees checks run in."""
     base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(base) / "autopilot" / f"{session}.json"
+    return Path(base).resolve() / "autopilot"
+
+
+def record(kind, name):
+    """The file for a session or agent, or None when that is no id we would use as a file name."""
+    if not isinstance(name, str) or not SESSION.fullmatch(name):
+        return None
+    return home() / kind / f"{name}.json"
+
+
+def note(kind, name, data):
+    path = record(kind, name)
+    if path is None:
+        raise Problem(f"{name!r} is not an id")
+    write(path, data)
+
+
+def drop(kind, name):
+    if path := record(kind, name):
+        path.unlink(missing_ok=True)
+
+
+def project_in(kind, name):
+    path = record(kind, name)
+    known = read(path) if path else None
+    return Path(known["project"]) if known else None
 
 
 def remember(session, root):
     """Hooks find a run by its session, since a session's folder can change while it works."""
-    path = session_file(session)
-    if path is None:
-        raise Problem(f"{session!r} is not a session id")
-    write(path, {"project": str(root)})
+    note("sessions", session, {"project": str(root)})
+    old = time.time() - KEPT
+    for path in (home() / "agents").glob("*.json"):
+        with contextlib.suppress(FileNotFoundError):  # another session may tidy up at the same moment
+            if path.stat().st_mtime < old:
+                path.unlink()
 
 
 def forget(session):
-    if path := session_file(session):
-        path.unlink(missing_ok=True)
+    drop("sessions", session)
 
 
 def project_of(session):
-    path = session_file(session)
+    return project_in("sessions", session)
+
+
+def mark_agent(agent, root):
+    """An agent that worked for a run stays under its rules when the run ends or changes hands."""
+    path = record("agents", agent)
+    if path and not path.exists():
+        write(path, {"project": str(root)})
+
+
+def project_of_agent(agent):
+    return project_in("agents", agent)
+
+
+def show(session, root, digest):
+    """The owner is being asked about this contract. Good for one start, by this session, of exactly this contract."""
+    note("shown", session, {"project": str(root), "digest": digest})
+
+
+def shown(session, root, digest):
+    """Whether the owner was asked about it. Uses the record up."""
+    path = record("shown", session)
     known = read(path) if path else None
-    return Path(known["project"]) if known else None
+    drop("shown", session)
+    return known == {"project": str(root), "digest": digest}
+
+
+def withdraw(session):
+    drop("shown", session)

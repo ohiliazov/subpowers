@@ -1,6 +1,6 @@
 {
   "name": "subpowers",
-  "description": "Oleksandr Hiliazov's plugins for coding agents: the Subpowers workflow and Not Again session reviews",
+  "description": "Oleksandr Hiliazov's plugins for coding agents: the Subpowers workflow, Not Again session reviews and Autopilot unattended runs",
   "owner": {
     "name": "Oleksandr Hiliazov"
   },
@@ -16,6 +16,12 @@
       "name": "not-again",
       "source": "./plugins/not-again",
       "description": "Reads your past Claude Code and Codex sessions, finds what keeps going wrong and why, and suggests at most three changes.",
+      "category": "workflow"
+    },
+    {
+      "name": "autopilot",
+      "source": "./plugins/autopilot",
+      "description": "Hand over a goal once. It works item by item, lands only what passes your checks, and goes on until a stop condition you agreed to is met.",
       "category": "workflow"
     }
   ]

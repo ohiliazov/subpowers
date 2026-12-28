@@ -9,10 +9,13 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
+import state
 from state import Problem, git, git_ok
 
 LINE = "on-autopilot/main"  # verified items collect here; the default branch follows by fast-forward
+REMOVED = "on-autopilot/removed/"  # earlier lines, from before the owner removed something on them
 TAIL = 40
+NAMED = 5
 
 
 class Work(NamedTuple):
@@ -25,6 +28,12 @@ class Checked(NamedTuple):
     passed: bool
     commit: str
     report: str
+    goal_met: bool = False
+
+
+class Kept(NamedTuple):
+    text: str
+    branch: str  # where unfinished work is, or "" when none is left
 
 
 class Landed(NamedTuple):
@@ -68,12 +77,71 @@ def dirty(path):
     return git(path, "status", "--porcelain")
 
 
+def busy(path, branch):
+    """What the owner is in the middle of with this branch, during which git shows it as not checked out."""
+    folder = Path(git(path, "rev-parse", "--absolute-git-dir"))
+    for name, doing in (("rebase-merge/head-name", "rebase"), ("rebase-apply/head-name", "rebase")):
+        if (folder / name).is_file() and (folder / name).read_text(encoding="utf-8").strip() == ref(branch):
+            return doing
+    start = folder / "BISECT_START"
+    return "bisect" if start.is_file() and start.read_text(encoding="utf-8").strip() == branch else None
+
+
+def advance(root, branch, new):
+    """Fast-forward a branch, with its files where it is checked out. Returns why it has to wait, or None."""
+    places = {path: name for path, name in worktrees(root).items() if path.is_dir()}
+    for path in places:
+        if doing := busy(path, branch):
+            return f"a {doing} of {branch} is under way in {path}"
+    for path in (path for path, name in places.items() if name == branch):
+        if git(path, "status", "--porcelain", "-uno"):
+            return f"{path} has uncommitted changes"
+        if not git_ok(path, "merge", "-q", "--ff-only", "--no-overwrite-ignore", new):
+            return f"files in {path} are in the way"
+        return None
+    git(root, "update-ref", "-m", "autopilot: verified work", ref(branch), new, git(root, "rev-parse", ref(branch)))
+    return None
+
+
+def seen(base):
+    return f"refs/autopilot/seen/{base}"
+
+
+def note_seen(root, base):
+    """Remember how much of the default branch the line has, to notice when the owner takes some of it back."""
+    git(root, "update-ref", seen(base), git(root, "merge-base", ref(LINE), ref(base)))
+
+
+def taken_back(root, base):
+    known = git_ok(root, "rev-parse", "--verify", "-q", seen(base))
+    return known and exists(root, LINE) and not contains(root, ref(base), seen(base))
+
+
+def set_aside(root, base):
+    """When the owner removed or rewrote commits of the default branch, start the line again from what they kept.
+
+    The old line stays on a branch of its own. Returns its name, or None when nothing was removed.
+    """
+    if not taken_back(root, base):
+        return None
+    old = git(root, "rev-parse", ref(LINE))
+    if LINE in worktrees(root).values():
+        raise Problem(f"{base} lost commits that {LINE} has, and {LINE} is checked out: switch that checkout away")
+    aside = f"{REMOVED}{old[:10]}"
+    if not exists(root, aside):
+        git(root, "branch", "--no-track", aside, old)
+    git(root, "update-ref", "-m", "autopilot: start again", ref(LINE), git(root, "rev-parse", ref(base)), old)
+    note_seen(root, base)
+    return aside
+
+
 def refresh_line(root, base):
     """Bring the line of verified work up to the default branch where that needs no merge."""
     if not exists(root, LINE):
         git(root, "branch", "--no-track", LINE, ref(base))
     elif contains(root, ref(base), ref(LINE)):
-        git(root, "update-ref", ref(LINE), git(root, "rev-parse", ref(base)), git(root, "rev-parse", ref(LINE)))
+        collect(root, git(root, "rev-parse", ref(base)))
+    note_seen(root, base)
 
 
 def merge(path, branch):
@@ -131,99 +199,162 @@ def run_command(path, command, beat, limit, every):
     return code, "\n".join(text.splitlines()[-TAIL:])
 
 
-def check(path, commands, beat=lambda: None, limit=3600, every=30):
-    """Run the checks on the commit in the worktree, in order, up to the first failure."""
-    if left := dirty(path):
-        raise Problem(f"Commit the work first, checks run on a commit:\n{left}")
-    commit = git(path, "rev-parse", "HEAD")
+@contextlib.contextmanager
+def clean(root, commit):
+    """A worktree of exactly this commit, outside the checkout, so nothing the owner installed there is found."""
+    folder = state.home() / "checks"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(dir=folder, prefix=f"{root.name}-"))
+    git(root, "worktree", "add", "-q", "--detach", str(path), commit)
+    try:
+        yield path
+    finally:
+        if path in worktrees(root):
+            git(root, "worktree", "remove", "--force", str(path))
+
+
+def clear_checks(root):
+    """Remove what checks left behind when their process was killed."""
+    for path in worktrees(root):
+        if state.home() / "checks" in path.parents:
+            git(root, "worktree", "remove", "--force", str(path))
+
+
+def judge(path, commit, commands, goal, how):
     lines = []
     for command in commands:
         began = time.monotonic()
-        code, tail = run_command(path, command, beat, limit, every)
+        code, tail = run_command(path, command, **how)
         if code is None:
-            return Checked(False, commit, "\n".join([*lines, f"`{command}` took longer than {limit:g} s", tail]))
+            return Checked(False, commit, "\n".join([*lines, f"`{command}` took longer than {how['limit']:g} s", tail]))
         if code:
             return Checked(False, commit, "\n".join([*lines, f"`{command}` exited {code}", tail]))
         lines.append(f"`{command}` passed in {time.monotonic() - began:.0f} s")
     if left := dirty(path):
         return Checked(False, commit, "\n".join([*lines, f"The checks changed files, commit or ignore them:\n{left}"]))
-    if git(path, "rev-parse", "HEAD") != commit:
-        return Checked(False, commit, "\n".join([*lines, "The commit changed while the checks ran"]))
-    return Checked(True, commit, "\n".join(lines))
+    met = bool(goal) and run_command(path, goal, **how)[0] == 0
+    return Checked(True, commit, "\n".join(lines), met)
 
 
-def passes(path, command, beat=lambda: None, limit=3600, every=30):
-    return run_command(path, command, beat, limit, every)[0] == 0
+def check_commit(root, commit, commands, goal, beat=lambda: None, limit=3600, every=30):
+    with clean(root, commit) as path:
+        return judge(path, commit, commands, goal, {"beat": beat, "limit": limit, "every": every})
 
 
-def baseline(root, folder, base, commands, goal=None, **how):
-    """The checks on the starting point, in a worktree of its own like every item's, and whether the goal is met."""
+def check(root, path, commands, goal=None, **how):
+    """Run the checks on the commit in the worktree, in order, up to the first failure, then see if the goal is met."""
+    if left := dirty(path):
+        raise Problem(f"Commit the work first, checks run on a commit:\n{left}")
+    found = check_commit(root, git(path, "rev-parse", "HEAD"), commands, goal, **how)
+    if names := ignored(path):
+        found = found._replace(report=f"{found.report}\nIgnored by git, so not in the commit: {names}")
+    return found
+
+
+def baseline(root, base, commands, goal=None, **how):
+    """The checks on the starting point, and whether the goal is met there already."""
     refresh_line(root, base)
-    path = folder / "worktrees" / "baseline"
-    git(root, "worktree", "prune")
-    if path in worktrees(root):
-        git(root, "worktree", "remove", "--force", str(path))
-    git(root, "worktree", "add", "-q", "--detach", str(path), LINE)
-    try:
-        checked = check(path, commands, **how)
-        return checked, bool(goal) and checked.passed and passes(path, goal, **how)
-    finally:
-        git(root, "worktree", "remove", "--force", str(path))
+    return check_commit(root, git(root, "rev-parse", ref(LINE)), commands, goal, **how)
 
 
 def land(root, base):
     """Fast-forward the default branch to the verified work, unless that would touch the owner's own changes."""
     new, old = git(root, "rev-parse", ref(LINE)), git(root, "rev-parse", ref(base))
+    if taken_back(root, base):
+        return Landed(new, False, f"{base} waits: commits that were on it have been removed")
     if contains(root, old, new):
+        note_seen(root, base)
         return Landed(new, True, f"{base} has it")
     if not contains(root, new, old):
         return Landed(new, False, f"{base} has new commits of its own: the next item merges them first")
-    for path, branch in worktrees(root).items():
-        if branch != base:
-            continue
-        if git(path, "status", "--porcelain", "-uno"):
-            return Landed(new, False, f"{base} waits: {path} has uncommitted changes")
-        if not git_ok(path, "merge", "-q", "--ff-only", "--no-overwrite-ignore", new):
-            return Landed(new, False, f"{base} waits: files in {path} are in the way")
-        return Landed(new, True, f"{base} moved to {new[:10]}")
-    git(root, "update-ref", "-m", "autopilot: verified work", ref(base), new, old)
+    if reason := advance(root, base, new):
+        return Landed(new, False, f"{base} waits: {reason}")
+    note_seen(root, base)
     return Landed(new, True, f"{base} moved to {new[:10]}")
 
 
-def ship(root, path, base, verified):
+def ready(root, path, base, verified):
+    """The commit to ship, when it is checked work of the item's own that fits on the line."""
     if left := dirty(path):
         raise Problem(f"Commit the work first:\n{left}")
-    head, line = git(path, "rev-parse", "HEAD"), git(root, "rev-parse", ref(LINE))
-    if head == line:
+    head = git(path, "rev-parse", "HEAD")
+    for aside in git(root, "for-each-ref", "--format=%(refname:short)", ref(REMOVED)).splitlines():
+        if contains(root, head, ref(aside)) and not contains(root, ref(base), ref(aside)):
+            raise Problem(
+                f"This work builds on commits the owner removed from {base}. In the worktree, run "
+                f"`git rebase --onto {LINE} {aside}`, then `check` again"
+            )
+    own = git(root, "rev-list", "--count", "--no-merges", head, f"^{ref(LINE)}", f"^{ref(base)}")
+    if own == "0":
         raise Problem("There is nothing new to ship: `fail` the item and say why")
     if head != verified:
         raise Problem(f"The checks have not passed on {head[:10]}: run `check` first")
-    if not contains(root, head, line):
+    if not contains(root, head, ref(LINE)):
         raise Problem(f"{LINE} moved on: `git merge {LINE}` in the worktree, then `check` again")
-    git(root, "update-ref", "-m", "autopilot: verified work", ref(LINE), head, line)
-    return land(root, base)
+    return head
 
 
-def close_work(root, path, branch):
-    """Remove a worktree. Unfinished work stays on its branch; work that cannot be saved stays where it is."""
-    if path in worktrees(root):
+def collect(root, head):
+    """Put a ready commit on the line of verified work. Doing it twice changes nothing."""
+    if contains(root, ref(LINE), head):
+        return
+    if not contains(root, head, ref(LINE)):
+        raise Problem(f"{LINE} moved on: `check` the item again")
+    if reason := advance(root, LINE, head):
+        raise Problem(f"{LINE} cannot move: {reason}")
+
+
+def ignored(path):
+    lines = git(path, "status", "--porcelain", "--ignored").splitlines()
+    names = [line[3:] for line in lines if line.startswith("!! ")]
+    more = f" and {len(names) - NAMED} more" if len(names) > NAMED else ""
+    return ", ".join(names[:NAMED]) + more
+
+
+def save_head(root, path, branch):
+    """Commits made off the item's branch move onto it, or get a branch beside it when the two went apart."""
+    head = git(path, "rev-parse", "HEAD")
+    if contains(root, ref(LINE), head) or (exists(root, branch) and contains(root, ref(branch), head)):
+        return None
+    if not exists(root, branch) or contains(root, head, ref(branch)):
+        git(root, "update-ref", "-m", "autopilot: keep work", ref(branch), head)
+        return None
+    name, count = f"{branch}-head", 1
+    while exists(root, name):
+        count += 1
+        name = f"{branch}-head-{count}"
+    git(root, "branch", "--no-track", name, head)
+    return name
+
+
+def close_work(root, path, branch, keep=False):
+    """Remove a worktree. Unfinished work stays on its branch; work that cannot be saved stays where it is.
+
+    A branch that holds nothing beyond the verified work goes too, unless it is to be kept.
+    """
+    git(root, "worktree", "prune")
+    beside, lost = None, ""
+    if path in worktrees(root) and path.is_dir():
         if dirty(path):
             saved = git_ok(path, "add", "-A") and git_ok(path, "commit", "-qm", "Unfinished autopilot work")
             if not saved or dirty(path):
-                return f"unfinished work is left in {path}: it could not be committed"
+                return Kept(f"unfinished work is left in {path}: it could not be committed", branch)
+        beside = save_head(root, path, branch)
+        if names := ignored(path):
+            lost = f"; files ignored by git were not kept: {names}"
         git(root, "worktree", "remove", "--force", str(path))
-    if not exists(root, branch):
-        return "nothing was left to keep"
-    if contains(root, ref(LINE), ref(branch)):
-        git(root, "branch", "-D", branch)
-        return "nothing unfinished is left"
-    return f"unfinished work is on {branch}"
+    left = [name for name in (branch, beside) if name and exists(root, name)]
+    if left == [branch] and contains(root, ref(LINE), ref(branch)):
+        if not keep:
+            drop(root, branch)
+        left = []
+    if not left:
+        return Kept(f"nothing unfinished is left{lost}", "")
+    return Kept(f"unfinished work is on {' and '.join(left)}{lost}", left[0])
 
 
-def drop_shipped(root, path, branch):
-    """Remove the worktree and branch of an item whose commit is on the line of verified work."""
-    if path in worktrees(root):
-        git(root, "worktree", "remove", "--force", str(path))
+def drop(root, branch):
+    """Delete a branch that holds nothing beyond the verified work."""
     if exists(root, branch) and contains(root, ref(LINE), ref(branch)):
         git(root, "branch", "-D", branch)
 
