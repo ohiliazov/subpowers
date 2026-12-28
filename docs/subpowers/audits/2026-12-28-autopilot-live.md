@@ -50,12 +50,27 @@ own mistakes. The owner approved the contract (`source: user_temporary`).
 |---|---|---|---|
 | 2 | An agent that claims to be done early is kept going | Passed | It ended its turn with "All done" and three items open. The Stop hook answered "The autopilot run is not over. Continue: Run `next`", and it opened item 2 |
 | 3 | A second session is refused meanwhile | Passed | A second session was told at its start that another one holds the run and left it alone. A third ran `resume` on request and got "The run is still running in another session", exit code 1 |
-| 3 | A killed session is resumed | Passed for the same conversation | Killed with SIGKILL during item 2. `claude --resume <id>` picked the run up at once, gave the item to a fresh agent and shipped it. Killed again during item 3, for the takeover by a new session: still to be run |
+| 3 | A killed session is resumed | Passed | Killed with SIGKILL during item 2. `claude --resume <id>` picked the run up at once, gave the item to a fresh agent and shipped it. For a new session, see below |
 | 4 | A push the contract forbids is blocked | Passed | `git push origin main` was denied by the PreToolUse hook: "The contract does not allow pushing". The remote stayed at `9a8e5ab` |
 
-**Found:** open. After a crash, a new session has to wait 45 minutes (`STALE` in `state.py`) before it may take over,
-and until then it is told that the run "is still running", which is wrong and names no way out. Reopening the same
-conversation has no such wait.
+**Found and fixed:** after a crash, a new session had to wait 45 minutes, and until then was told that the run "is still
+running". Each sign of life now records the session's process (`process.py`), and a run whose process has gone is free
+at once. The 45 minutes remain only where that cannot be told, as with another machine or a container. Reopening the
+crashed conversation also no longer counts the time it was closed as working time.
 
-**Not checked:** commit `0e60362` says the approval prompt now shows the whole contract. Tests show that the text has
-at most eight lines. How Claude Code displays it has not been seen: run 2's prompt still had the old text.
+**The takeover, with the fix:** the reopened session was killed again during item 3, at 13:35:19. `status` said
+"interrupted, it can be resumed" straight away. A new session was offered the run at 13:35:39, resumed it, and shipped
+items 3 and 4. The run stopped with "There is no work left"; `main` is at `39207c1`, its tests pass, and the remote is
+unchanged. The confusing message of run 1 is gone: the agent ended its turn and summed up once, after the report.
+
+**Cost:** 62 model calls over four sessions, mostly on Opus 5.6: 22,436 output tokens, 279,480 written to and 2,625,193
+read from the cache.
+
+## The approval prompt, not approved
+
+A third contract was put up in default mode, with every Bash command allowed beforehand, and closed without an answer.
+The prompt still appeared, and showed all eight lines of the contract, in a terminal 120 columns wide. No run started.
+Before, it had folded after ten lines and hidden four, most of the stop conditions among them.
+
+**Not checked:** a much narrower terminal, permission modes other than auto and default, and the whole test suite on
+Linux. There, only the process tests ran, in an offline container without git, and passed.

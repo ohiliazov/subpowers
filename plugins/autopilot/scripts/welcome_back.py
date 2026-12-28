@@ -16,8 +16,8 @@ def message(run, session):
         )
     if run.alive:
         return (
-            f"An autopilot run is working in {run.root} in another session. Do not start or resume one here, and leave "
-            f"its worktrees in {state.FOLDER}/worktrees alone."
+            f"There is an autopilot run in {run.root}. {run.elsewhere()}. Until then, do not start or resume one here, "
+            f"and leave its worktrees in {state.FOLDER}/worktrees alone."
         )
     return (
         f"An autopilot run in {run.root} was interrupted. Its goal: {run.contract['goal']}. Tell the owner in one line, "
@@ -32,6 +32,11 @@ def main():
         return 0
     try:
         run = autopilot.Run(root)
+        if run.running and run.data["session"] == payload.get("session_id"):
+            with state.locked(run.folder):
+                run.load()
+                if run.running:
+                    run.take_back()
         if run.running:
             context("SessionStart", message(run, payload.get("session_id")))
     except state.Problem as problem:

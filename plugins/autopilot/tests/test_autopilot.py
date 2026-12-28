@@ -428,3 +428,29 @@ def test_the_last_step_says_when_the_report_comes(started):
     said = started("decide")
     assert "End your turn" in said and "report" in said and not (started.folder / "reports").exists()
     assert "report" in started("next", ok=False)
+
+
+def test_a_crashed_session_frees_its_run_at_once(pilot, draft, claude):
+    session = claude()
+    pilot.start(draft)
+    pilot("add", "Write")
+    claude()
+    assert "close that session" in pilot("resume", "--session", "s2", ok=False)
+    session.crash()
+    assert "interrupted" in pilot("status")
+    assert "Write" in pilot("resume", "--session", "s2")
+    assert pilot.run["session"] == "s2"
+    assert "working" in pilot("status")
+
+
+def test_a_session_that_cannot_be_seen_keeps_its_run_for_a_while(started):
+    started.age(600)
+    said = started("resume", "--session", "s2", ok=False)
+    assert "10 minutes ago" in said and "35 minutes" in said and "claude --resume s1" in said
+    started.age(state.STALE + 1)
+    started("resume", "--session", "s2")
+
+
+def test_a_heartbeat_of_an_older_version_still_counts(started):
+    (started.folder / "heartbeat").write_text("")
+    started("resume", "--session", "s2", ok=False)

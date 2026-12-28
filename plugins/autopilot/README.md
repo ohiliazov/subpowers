@@ -53,8 +53,9 @@ You approve it in a permission prompt. After that it asks nothing. It logs its d
 ## Limits
 
 - **It runs while its Claude Code session is open.** If the session ends, or a usage limit stops it, the run waits. The next
-  session in that project offers to resume it. A run whose session crashed counts as interrupted after 45 minutes
-  without a sign of life.
+  session in that project offers to resume it. That also holds after a crash. Only when autopilot cannot
+  tell whether the other session still exists, as with one on another machine or in a container, does the run count as
+  interrupted after 45 minutes without a sign of life.
 - **The permission hook is not a sandbox.** It denies pushes, deploys, messages and connector writes that the contract
   does not allow, by reading commands and tool names. It does not look at what your scripts do, or at what is clicked in
   a browser. That stops an agent's mistakes, not hostile code. For untrusted code, run Claude Code in a sandbox and with

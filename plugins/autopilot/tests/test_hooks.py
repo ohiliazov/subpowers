@@ -506,3 +506,24 @@ def test_the_approval_fits_where_claude_code_shows_it(pilot, draft):
     assert len(shown.splitlines()) <= 8
     for part in ("make goal", "9 items", "6 hours", "no work is left", "in a row", "waits for you", "Jira", "`main`"):
         assert part in shown
+
+
+def test_reopening_a_crashed_session_takes_its_run_back(pilot, draft, claude):
+    """The time it was closed is no working time, and nobody else can take the run any more."""
+    session = claude()
+    pilot.start(draft)
+    pilot.age(1200)
+    session.crash()
+    claude()
+    found = hook("welcome_back", {"session_id": "s1", "cwd": str(pilot.repo), "source": "resume"})
+    assert "This session holds" in json.dumps(found)
+    assert 1200 <= pilot.run["paused"] < 1260
+    pilot("resume", "--session", "s2", ok=False)
+
+
+def test_a_new_session_is_told_about_a_crashed_one(pilot, draft, claude):
+    session = claude()
+    pilot.start(draft)
+    session.crash()
+    found = hook("welcome_back", {"session_id": "s2", "cwd": str(pilot.repo), "source": "startup"})
+    assert "was interrupted" in json.dumps(found)

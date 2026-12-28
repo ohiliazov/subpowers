@@ -10,6 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import process
+
 FOLDER = ".autopilot"
 STALE = 45 * 60
 KEPT = 30 * 24 * 3600
@@ -91,10 +93,11 @@ def locked(folder):
 
 
 def beat(folder, now=None):
+    """A sign of life of the session that holds the run, with the process that gave it."""
     path = folder / "heartbeat"
-    path.touch()
-    moment = time.time() if now is None else now
-    os.utime(path, (moment, moment))
+    write(path, process.current() or {})
+    if now is not None:
+        os.utime(path, (now, now))
 
 
 def last_beat(folder):
@@ -104,9 +107,20 @@ def last_beat(folder):
         return None
 
 
+def seen(folder):
+    """Whether the process behind the last sign of life is there: True, False, or None when that cannot be told."""
+    try:
+        text = (folder / "heartbeat").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    return process.found(read(folder / "heartbeat")) if text else None  # an empty one names no process
+
+
 def alive(folder, now=None):
     last = last_beat(folder)
-    return last is not None and (time.time() if now is None else now) - last <= STALE
+    if last is None or seen(folder) is False:
+        return False
+    return (time.time() if now is None else now) - last <= STALE
 
 
 def home():

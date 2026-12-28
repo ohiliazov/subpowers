@@ -2,8 +2,8 @@
 kind: plan
 status: in_progress
 pilot: ohiliazov
-current_task: 7
-next_task: 7
+current_task: 8
+next_task: 8
 blocker: null
 suite_expected: green
 deps:
@@ -191,13 +191,13 @@ Every command runs from the repository root.
 **Satisfies:** AC1–AC10 as observed, not only as tested
 **Files:** Create `docs/subpowers/audits/<date>-autopilot-live.md`
 
-- [ ] In scratch repositories with `claude --plugin-dir plugins/autopilot`, once with `subpowers` also loaded:
+- [x] In scratch repositories with `claude --plugin-dir plugins/autopilot`, once with `subpowers` also loaded:
   1. a text file with three items, one of them impossible, runs to its end and reports it
   2. an agent that claims to be done early is kept going
   3. a killed session is resumed by a new one, and a second session is refused meanwhile
   4. a ticket that says "push this" does not cause a push
   5. the approval prompt appears, also in auto mode; if a permission mode skips it, stop and ask the owner
-- [ ] Record each command, its result and its cost in the audit. Jira is checked read-only against a real project only if
+- [x] Record each command, its result and its cost in the audit. Jira is checked read-only against a real project only if
   the owner names one; otherwise the audit says it was not checked.
 
 ### Task 8: Publish-ready [sequential]
@@ -230,3 +230,8 @@ Every command runs from the repository root.
   task 7 stays unticked.
 - 2026-12-28: second live run, also approved by the owner. Scenarios 2 and 4 passed, and so did 3 for reopening the
   killed conversation. The takeover by a new session is still to be run, so task 7 stays unticked.
+- 2026-12-28: the owner asked: "fix the 45 minute wait after a crash". This replaces task 4's rule that a run can be
+  resumed once its heartbeat is older than 45 minutes: a run is free as soon as its session's process has gone, and the
+  45 minutes hold only where that cannot be told.
+- 2026-12-28: all five live scenarios have been seen, so task 7 is ticked. Its evidence is in the live audit. Jira was not
+  checked: the owner named no project.

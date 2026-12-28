@@ -67,6 +67,26 @@ class Run:
         self.data["released"] = time.time()
         self.save()
 
+    def take_back(self):
+        """A session works on it from now on. The time nobody did is no working time."""
+        now = time.time()
+        if not self.alive:
+            self.data["paused"] += now - (state.last_beat(self.folder) or now)
+        self.data["released"] = None
+        state.beat(self.folder)
+        self.save()
+
+    def elsewhere(self):
+        """Why this session cannot have a run that is alive, and what can be done about it."""
+        there = f"`claude --resume {self.data['session']}`"
+        if state.seen(self.folder):
+            return f"The run is still running in another session. Go on there ({there}), or close that session to resume it here"
+        quiet = int((time.time() - state.last_beat(self.folder)) // 60)
+        return (
+            f"The run may still be running in another session: it last worked {quiet} minutes ago, and it cannot be told "
+            f"from here whether that session still exists. Go on there ({there}), or resume it here in {state.STALE // 60 - quiet} minutes"
+        )
+
     def follow_owner(self):
         """Take in that the owner removed commits, before any work is built on them or landed again."""
         if aside := work.set_aside(self.root, self.data["base"]):
@@ -451,17 +471,10 @@ def resume(run, args):
     run.need()
     if run.data["session"] != args.session:
         if run.alive:
-            raise Problem("The run is still running in another session")
+            raise Problem(run.elsewhere())
         state.remember(args.session, run.root)
         run.data["session"] = args.session
-    now = time.time()
-    last = state.last_beat(run.folder) or now
-    left = last if now - last > state.STALE else run.data["released"]
-    if left:
-        run.data["paused"] += now - left
-    run.data["released"] = None
-    state.beat(run.folder)
-    run.save()
+    run.take_back()
     return f"{terms.summary(run.contract)}\n\n{items(run)}\n\n{tell(run)}"
 
 

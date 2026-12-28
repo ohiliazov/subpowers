@@ -37,9 +37,36 @@ def hermetic(monkeypatch, tmp_path_factory):
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.delenv("CLAUDE_PID", raising=False)
     (home / "gitconfig").write_text(
         "[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n"
     )
+
+
+class Claude:
+    """A process that stands for a session of Claude Code."""
+
+    def __init__(self, monkeypatch):
+        self.process = subprocess.Popen(["sleep", "600"])
+        monkeypatch.setenv("CLAUDE_PID", str(self.process.pid))
+
+    def crash(self):
+        self.process.kill()
+        self.process.wait()
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """Starts sessions; what runs after a start runs in that session."""
+    begun = []
+
+    def begin():
+        begun.append(Claude(monkeypatch))
+        return begun[-1]
+
+    yield begin
+    for one in begun:
+        one.crash()
 
 
 @pytest.fixture
