@@ -16,6 +16,23 @@ claude plugin install subpowers@subpowers
 
 Install at **user scope** to get the skills in every project.
 
+## Plugins in This Marketplace
+
+| Plugin      | What it does                                                                | Code                                                    |
+|:------------|:----------------------------------------------------------------------------|:--------------------------------------------------------|
+| `subpowers` | The workflow this README describes.                                         | [`subpowers/`](subpowers), MIT                          |
+| `not-again` | Finds what your agent keeps getting wrong, from its own past sessions.      | Private repository `ohiliazov/not-again`, not MIT       |
+
+Installing `not-again` needs git access to its repository:
+
+```bash
+claude plugin install not-again@subpowers
+```
+
+To add a plugin, append an entry to [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json). Its `source`
+is a folder in this repo (`"./my-plugin"`) or a GitHub repo (`{"source": "github", "repo": "owner/name"}`). This
+marketplace is public, so a plugin whose code is private or sold stays in its own repo.
+
 ## The Seven Skills
 
 | Skill                 | The Rule                                                   | Invoke when...                                                           |
@@ -238,7 +255,8 @@ uvx prek run --all-files  # on demand
 
 The hooks run file hygiene, `ruff` on the scripts, and `scripts/validate.py`, which also runs alone as
 `python3 scripts/validate.py`. The gate hook's tests run with `uvx --with pytest pytest tests` locally and in CI. The
-validator checks the manifests parse and agree with `VERSION`, that the hooks manifest parses and every script it
+validator checks the manifests parse and agree with `VERSION`, that every marketplace entry has a unique name and a
+valid source, that the hooks manifest parses and every script it
 runs exists, that each skill's
 frontmatter `name` matches its directory, that every `subpowers-<name>` mention resolves to a skill that exists, that
 cross-skill `Step N` citations point at real sections, that every `## Section` a skill cites is defined in the contract
@@ -254,4 +272,4 @@ CI runs the same hooks on every push and pull request via
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). It covers this repository only; `not-again` has its own license.

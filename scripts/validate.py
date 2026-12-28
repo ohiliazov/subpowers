@@ -12,6 +12,7 @@ SKILLS = PLUGIN / "skills"
 TEMPLATE = PLUGIN / "templates" / "subpowers.md"
 DEFAULT_GUARDS = PLUGIN / "hooks" / "guards.md"
 GUARD_LINE = re.compile(r"^- (deny|ask|allow) `([^`]+)` `([^`]+)` — .+$")
+GITHUB_REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
 
 DESTRUCTIVE = ("git reset --hard", "git restore .", "git clean -fd", "git checkout -- .")
 
@@ -42,6 +43,34 @@ def headings(text: str) -> list[str]:
         elif not fenced and line.startswith("## "):
             out.append(line[3:].strip())
     return out
+
+
+def source_error(source: object, root: Path) -> str | None:
+    if isinstance(source, str) and source:
+        target = (root / source).resolve()
+        if not target.is_relative_to(root.resolve()) or not target.is_dir():
+            return f"source {source!r} is not a directory in this repo"
+        return None
+    if isinstance(source, dict) and source.get("source") == "github":
+        repo = source.get("repo")
+        if not isinstance(repo, str) or not GITHUB_REPO.fullmatch(repo):
+            return f"GitHub source needs repo as 'owner/name', got {repo!r}"
+        return None
+    return f"source must be a local path or a GitHub source, got {source!r}"
+
+
+def marketplace_errors(entries: list[dict], root: Path) -> list[str]:
+    found, seen = [], set()
+    for entry in entries:
+        name = entry.get("name")
+        if not name:
+            found.append("a plugin has no name")
+        elif name in seen:
+            found.append(f"plugin {name!r} is listed twice")
+        seen.add(name)
+        if error := source_error(entry.get("source"), root):
+            found.append(f"plugin {name!r}: {error}")
+    return found
 
 
 def main() -> int:
@@ -78,12 +107,8 @@ def main() -> int:
         for key in ("name", "description", "plugins"):
             if key not in mp:
                 fail(f"marketplace.json: missing required key {key!r}")
-        for entry in mp.get("plugins", []):
-            src = entry.get("source")
-            if not src:
-                fail(f"marketplace.json: plugin {entry.get('name')!r} has no source")
-            elif not (ROOT / src).is_dir():
-                fail(f"marketplace.json: source {src!r} is not a directory")
+        for error in marketplace_errors(mp.get("plugins", []), ROOT):
+            fail(f"marketplace.json: {error}")
     for label, manifest in (("plugin.json", pl), ("subpowers/plugin.json", agy_pl)):
         if manifest is not None:
             for key in ("name", "description", "version"):

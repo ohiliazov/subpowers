@@ -1,6 +1,6 @@
 {
   "name": "subpowers",
-  "description": "Subpowers \u2014 a disciplined explore \u2192 spec \u2192 design \u2192 plan \u2192 implement \u2192 debug \u2192 check workflow for coding agents, portable across any stack",
+  "description": "Oleksandr Hiliazov's plugins for coding agents: the Subpowers workflow and Not Again session reviews",
   "owner": {
     "name": "Oleksandr Hiliazov"
   },
@@ -11,6 +11,15 @@
       "description": "Seven process skills that enforce read-only discovery, spec-before-plan, page-first canvas design, plan-before-code, TDD, root-cause debugging, and evidence-before-claim. Stack-agnostic: per-project commands come from a .claude/subpowers.md contract.",
       "category": "workflow",
       "strict": false
+    },
+    {
+      "name": "not-again",
+      "source": {
+        "source": "github",
+        "repo": "ohiliazov/not-again"
+      },
+      "description": "Reads your past Claude Code and Codex sessions, finds what keeps going wrong and why, and suggests at most three changes. Needs access to its private repository.",
+      "category": "workflow"
     }
   ]
 }
