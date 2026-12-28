@@ -3,8 +3,10 @@ name: subpowers-check
 description: >
   Use before saying work is done, complete, fixed or ready, and
   automatically once a plan's last task is ticked. Runs the real commands and
-  holds the result against the agreed goal. Trigger on: "done", "complete",
-  "finished", "should work", "ready for review", or before any PR.
+  holds the result against the agreed goal. Finds the repo's commands and
+  sets up its contract the first time. Trigger on: "done", "complete",
+  "finished", "should work", "ready for review", "set up subpowers", or
+  before any PR.
 ---
 
 # Check
@@ -16,10 +18,17 @@ Goal: evidence that the agreed goal is met: the commands run, their output read,
 ## Steps
 
 1. **Take the commands from the contract.** When `.claude/subpowers.md` exists, its `## Commands`, `## Inspect` and
-   `## Evidence` are binding and run verbatim. When it is missing, find the commands in CI, Makefiles and manifests,
-   state them and get approval before trusting their output, and offer once to create the contract from
-   `../../templates/subpowers.md`, resolved from this skill's directory. A contract command that no longer matches the
-   repo is fixed in the contract in the same pass, never routed around.
+   `## Evidence` are binding and run verbatim. A contract command that no longer matches the repo is fixed in the
+   contract in the same pass, never routed around. When the contract is missing, set the repo up now, as part of this
+   work; there is no separate setup command to send the user to:
+   - Find the commands in the package manifest, `Makefile` or `justfile`, CI workflow and README. Prefer the project's
+     own entry point to a raw command.
+   - Run each one and read its result. Run only checks: never a command that deploys, publishes, migrates, deletes or
+     installs. One that fails because the project is red is still right; one that does not exist is left out.
+   - Show the commands and offer once to write them to `.claude/subpowers.md`, built from
+     `../../templates/subpowers.md`, resolved from this skill's directory: only the sections that apply, no
+     placeholders, nothing the owner wrote replaced. Their yes also confirms the commands as evidence. After a no,
+     confirm just the commands and go on without the file.
 2. **Bound the output.** Redirect each command to a scratch file outside the repo, then print its exit status and last
    40 lines; open more only for a failure. Never pipe into `tail`: the pipe hides the exit status.
 3. **Check state directly** through the terminal (`## Inspect`, HTTP calls, datastore queries); use a browser only

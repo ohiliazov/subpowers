@@ -246,11 +246,6 @@ def tell(run):
     return over(answer) if answer.stop else f"Continue: {answer.text}"
 
 
-def init(run, args):
-    state.prepare(run.root)
-    return f"Ready: {run.folder} is ignored by git.\nFinished work will go to the local branch {work.base_branch(run.root)}."
-
-
 def draft(run, args):
     if run.running:
         raise Problem("A run is already running here. Resume it, or the owner stops it with /autopilot:autopilot stop")
@@ -525,7 +520,6 @@ def parser():
         found.set_defaults(action=action)
         return found
 
-    command("init", init, "make the private state folder")
     command("draft", draft, "save a contract, read as JSON from standard input")
     found = command("approve", approve, "start the run the owner approves")
     found.add_argument("digest")

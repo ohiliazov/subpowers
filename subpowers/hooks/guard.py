@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from common import WRITES, contract, is_agy, is_review_child, repo_root, section, written
+from common import WRITES, contract, is_agy, repo_root, section, written
 
 RULE = re.compile(r"^\s*[-*]\s+(deny|ask|allow)\s+`([^`]+)`\s+`([^`]+)`\s+(?:—|--?)\s+(.+?)\s*$")
 PLACEHOLDER = re.compile(r"<[^>]*>")
@@ -120,8 +120,8 @@ def stray_warning(session: str, text: str, agy: bool = False) -> str | None:
         )
         parts.append(
             f"has bullets the hook cannot read, so they guard nothing: {previews}. A guard is "
-            "`- <deny|ask|allow> `<tool regex>` `<input regex>` — <reason>`; a rule that needs judgment belongs in a "
-            "file listed under ## Review."
+            "`- <deny|ask|allow> `<tool regex>` `<input regex>` — <reason>`; a rule that needs judgment belongs "
+            "under ## Project rules."
         )
     if unseen:
         watched_desc = "|".join((*WATCHED, *AGY_WATCHED)) if agy else "|".join(WATCHED)
@@ -169,10 +169,6 @@ def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     agy = is_agy(payload)
     event = (payload.get("hookEventName") if agy else payload.get("hook_event_name")) or ""
-    if is_review_child():
-        if agy:
-            print("{}" if event == "PostToolUse" else json.dumps({"decision": "allow"}))
-        return 0
     root = repo_root(payload)
     if root is None:
         if agy:

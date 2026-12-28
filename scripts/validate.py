@@ -73,7 +73,7 @@ def marketplace_errors(entries: list[dict], root: Path) -> list[str]:
     return found
 
 
-def init_errors(entries: list[dict], root: Path) -> list[str]:
+def plugin_errors(entries: list[dict], root: Path) -> list[str]:
     found = []
     for entry in entries:
         name, source = entry.get("name"), entry.get("source")
@@ -87,8 +87,10 @@ def init_errors(entries: list[dict], root: Path) -> list[str]:
             continue
         if declared != name:
             found.append(f"plugin {name!r}: its plugin.json says {declared!r}")
-        if not (folder / "skills" / f"{name}-init" / "SKILL.md").is_file():
-            found.append(f"plugin {name!r} has no skills/{name}-init/SKILL.md")
+        found += [
+            f"plugin {name!r}: {skill.name} is a separate setup command; set the project up on first use instead"
+            for skill in sorted((folder / "skills").glob("*-init"))
+        ]
     return found
 
 
@@ -129,8 +131,8 @@ def main() -> int:
                 fail(f"marketplace.json: missing required key {key!r}")
         for error in marketplace_errors(mp.get("plugins", []), ROOT):
             fail(f"marketplace.json: {error}")
-        check("init: every plugin in this repo has an init skill and a matching manifest")
-        for error in init_errors(mp.get("plugins", []), ROOT):
+        check("plugins: every plugin in this repo has a matching manifest and no separate setup command")
+        for error in plugin_errors(mp.get("plugins", []), ROOT):
             fail(error)
     for label, manifest in (("plugin.json", pl), ("subpowers/plugin.json", agy_pl)):
         if manifest is not None:

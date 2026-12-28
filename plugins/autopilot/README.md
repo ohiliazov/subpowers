@@ -13,13 +13,13 @@ claude plugin marketplace add ohiliazov/subpowers
 claude plugin install autopilot@subpowers
 ```
 
-It needs Python 3.9 or newer, git, and macOS or Linux.
+It needs Python 3.9 or newer, git, and macOS or Linux. There is nothing to set up: the first run finds your checks, tries them,
+and makes its own folder, which git ignores.
 
 ## Use
 
 | Type | What happens |
 |---|---|
-| `/autopilot:autopilot-init` | Sets up a project: a private state folder, the checks that work, and the sources it can reach |
 | `/autopilot:autopilot <goal>` | Asks what is missing, shows you one contract, and starts when you approve it |
 | `/autopilot:autopilot status` | Shows where the run is |
 | `/autopilot:autopilot resume` | Takes over a run whose session ended |

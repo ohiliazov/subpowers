@@ -21,7 +21,7 @@ Goal: the root cause, proven by a failing test and removed by one change. Not ma
 4. **Find the failing layer.** Log at each boundary (API, service, datastore) and run once. Check state directly with
    the contract's `## Inspect`; use a browser only for visual failures.
 5. **State one hypothesis**: "The root cause is X because Y", where Y is something you observed.
-6. **Write the failing test** in the project's idiom and run it with the contract's `test-one`. It fails for the
+6. **Write the failing test** in the project's idiom and run it with the contract's `test-one` (without a contract, `subpowers-check` finds it first). It fails for the
    hypothesised reason, not a missing import or a broken fixture.
 7. **Fix.** Remove the diagnostic logging, change one thing at the root cause, pass the test, then run the full suite
    through `subpowers-check` with its bounded output.

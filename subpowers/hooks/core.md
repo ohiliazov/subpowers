@@ -25,7 +25,7 @@ example `change · login fix · task 2 of 4 · token refresh works`. The kind op
 A `new idea` or `sidetrack` turn changes nothing in the repository; its output is questions. A write lock denies
 repository writes until a kind is stated, and while it is `new idea` or `sidetrack`. Writes outside the repository
 (session scratchpad, memory) and to `docs/subpowers/profile.md` stay allowed. Name the kind the message has, not the
-one that unlocks writing: the reviewer checks it against the message.
+one that unlocks writing: the user reads it against their message.
 
 ## Written decisions first
 

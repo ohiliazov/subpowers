@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -49,32 +50,40 @@ def plugin(root):
     folder = root / "local"
     (folder / ".claude-plugin").mkdir()
     (folder / ".claude-plugin" / "plugin.json").write_text('{"name": "local", "version": "1.0.0"}')
-    (folder / "skills" / "local-init").mkdir(parents=True)
-    (folder / "skills" / "local-init" / "SKILL.md").write_text("---\nname: local-init\n---\n")
+    (folder / "skills" / "local").mkdir(parents=True)
     return folder
 
 
 ENTRY = [{"name": "local", "source": "./local"}]
 
 
-def test_a_plugin_with_an_init_skill_passes(root, plugin):
-    assert validate.init_errors(ENTRY, root) == []
+def test_a_plugin_with_a_matching_manifest_passes(root, plugin):
+    assert validate.plugin_errors(ENTRY, root) == []
 
 
-def test_every_local_plugin_needs_an_init_skill(root, plugin):
-    (plugin / "skills" / "local-init" / "SKILL.md").unlink()
-    assert validate.init_errors(ENTRY, root) == ["plugin 'local' has no skills/local-init/SKILL.md"]
+def test_a_plugin_has_no_separate_setup_command(root, plugin):
+    (plugin / "skills" / "local-init").mkdir()
+    errors = validate.plugin_errors(ENTRY, root)
+    assert len(errors) == 1 and "local-init" in errors[0]
 
 
 def test_the_entry_name_matches_the_plugin_manifest(root, plugin):
     (plugin / ".claude-plugin" / "plugin.json").write_text('{"name": "other"}')
-    assert len(validate.init_errors(ENTRY, root)) == 1
+    assert len(validate.plugin_errors(ENTRY, root)) == 1
 
 
 def test_a_plugin_without_a_readable_manifest_fails(root, plugin):
     (plugin / ".claude-plugin" / "plugin.json").write_text("{")
-    assert len(validate.init_errors(ENTRY, root)) == 1
+    assert len(validate.plugin_errors(ENTRY, root)) == 1
 
 
 def test_a_github_plugin_is_checked_in_its_own_repo(root):
-    assert validate.init_errors([{"name": "x", "source": {"source": "github", "repo": "a/x"}}], root) == []
+    assert validate.plugin_errors([{"name": "x", "source": {"source": "github", "repo": "a/x"}}], root) == []
+
+
+def test_subpowers_runs_nothing_when_a_turn_ends():
+    plugin = Path(validate.__file__).resolve().parent.parent / "subpowers"
+    claude = json.loads((plugin / "hooks" / "hooks.json").read_text())["hooks"]
+    antigravity = json.loads((plugin / "hooks.json").read_text())["subpowers"]
+    assert "PreToolUse" in claude and "PreToolUse" in antigravity
+    assert not {"Stop", "SubagentStop"} & {*claude, *antigravity}

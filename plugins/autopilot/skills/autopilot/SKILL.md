@@ -28,8 +28,9 @@ The request: $ARGUMENTS
 
 ## 1. Find out what they want
 
-Run `autopilot init`. Look up every fact yourself: the checks (the autopilot-init skill says how), the sources, the state
-of the project. Then settle with the owner only what is theirs, in one message, with a recommendation for each. Skip what
+Look up every fact yourself: the checks and the sources, as `references/setup.md` says, and the state of the project. A
+project needs no setup beforehand, so never send the owner to one: the first `draft` makes the private state folder. Then
+settle with the owner only what is theirs, in one message, with a recommendation for each. Skip what
 their request already answers:
 
 - **Goal and job:** implement planned work, fix issues, design pages, plan, research into a plan, or full auto.

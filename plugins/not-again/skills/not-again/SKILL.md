@@ -7,7 +7,7 @@ description: >
   agent keeps ignoring rules, repeating a mistake or needing corrections, wants a checkup, retrospective or review of
   past sessions, or asks whether a change to CLAUDE.md, AGENTS.md, a skill or a hook helped. Not for: debugging a
   failure in the current task, or linting a rules file without looking at sessions.
-version: 1.2.0
+version: 1.3.0
 tags: [claude-code, codex, claude-md, agents-md, retrospective]
 ---
 

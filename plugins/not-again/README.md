@@ -28,14 +28,9 @@ codex plugin marketplace add ohiliazov/subpowers
 codex plugin add not-again@subpowers
 ```
 
-## Set up a project
-
-In a new session, run `/not-again:not-again-init` (`$not-again-init` in Codex). It makes a `not-again/` folder that git
-ignores and shows which past sessions can be read. The checkup does the same first, so nothing breaks if you skip it.
-
 ## Use in Claude Code
 
-In any project, type `/not-again:not-again` or ask "why do I keep having to correct my agent?". It writes `report.md`,
+There is nothing to set up. In any project, type `/not-again:not-again` or ask "why do I keep having to correct my agent?". It writes `report.md`,
 `observations.md`, `checks.md` and `scores.csv` to a `not-again/` folder in that project. They describe private work, so
 the folder carries its own `.gitignore` that ignores everything in it.
 
@@ -44,7 +39,6 @@ the folder carries its own `.gitignore` that ignores everything in it.
 | Path | What it is |
 |---|---|
 | `skills/not-again/` | The skill: instructions, references, report template and three scripts |
-| `skills/not-again-init/` | Sets up a project |
 | `.claude-plugin/`, `.codex-plugin/` | The plugin manifests. Raise the version in both and in `skills/not-again/SKILL.md` to release |
 | `tests/` | Tests for the scripts |
 | `evals/` | Makes a project with invented sessions and known answers |

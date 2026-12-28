@@ -32,33 +32,6 @@ a build step that catches what the typechecker can't, a migration check, a
 codegen freshness check. If a claim can only be verified by that command, it
 belongs here, with a note saying which claim it backs.
 
-## Gates
-
-Commands the plugin's Stop hook runs before a turn may end, one backticked
-command per bullet, run from the repo root in order. They run only when the
-working tree's content differs from the last green run, so keep them to checks
-that are fast enough to run on every changed turn. A failing gate blocks the
-turn with the command's last 40 lines, once per tree state: stopping again on
-the same failing tree is allowed with a warning. The hook times out after 600 s
-and keeps its state in `.git/subpowers/`. Replace the placeholder below; an
-unfilled `<...>` bullet is skipped.
-
-- `<lint command>`
-
-## Review
-
-Rule files the plugin's review hook judges a finished turn against, one
-backticked path per bullet, relative to the repo root. The plugin's core rules,
-the skills loaded in the turn, every `CLAUDE.md` above the repo up to `~`, and
-`~/.claude/CLAUDE.md` are added automatically; the judge also sees the user's
-message and the previous reply as context. An optional `model: <name>` bullet
-picks the judge (default `sonnet`). The judge runs when the turn or the working
-tree changed since its last review, and a violation blocks the turn once with
-the rule and the reason. Delete this section to turn
-the review off; an unfilled `<...>` bullet is skipped.
-
-- `CLAUDE.md`
-
 ## Guards
 
 Tool calls the plugin's PreToolUse hook stops before they run: the unskippable
@@ -78,7 +51,7 @@ plan archive, shortcut markers added to code), so an `allow` here overrides a
 default. An unfilled `<...>`
 bullet is skipped. Every other bullet here must be a guard: one the hook cannot
 read guards nothing, and the hook names it once per session. A rule that needs
-judgment goes in a file listed under `## Review` instead.
+judgment goes under `## Project rules` instead.
 
 - ask `<tool>` `<input regex>` — <reason>
 

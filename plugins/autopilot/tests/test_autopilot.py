@@ -66,9 +66,11 @@ def started(pilot, draft):
     return pilot
 
 
-def test_init_is_private_and_repeatable(pilot):
-    pilot("init")
-    pilot("init")
+def test_the_first_draft_sets_the_project_up(pilot, draft):
+    """There is no setup command: the state folder is made on first use, and git ignores it."""
+    pilot.draft(draft)
+    pilot.draft(draft)
+    assert (pilot.folder / "contract.json").exists()
     assert git(pilot.repo, "status", "--porcelain", "-uall") == ""
 
 

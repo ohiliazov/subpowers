@@ -179,7 +179,7 @@ def test_a_bullet_that_is_not_a_guard_is_reported_once_per_session(tmp_path: Pat
 
     first = raw(repo, state, "s1", "Bash", command="git status")
     assert "The owner resolves feedback threads." in first["systemMessage"]
-    assert "## Review" in first["systemMessage"]
+    assert "## Project rules" in first["systemMessage"]
     assert "hookSpecificOutput" not in first
     assert raw(repo, state, "s1", "Bash", command="git status") is None
     assert "systemMessage" in raw(repo, state, "s2", "Bash", command="git push -f")

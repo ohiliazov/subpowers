@@ -6,14 +6,14 @@ import re
 import sys
 from pathlib import Path
 
-from common import PROFILE, WRITES, is_agy, is_review_child, read_turn, repo_root, written
+from common import PROFILE, WRITES, is_agy, repo_root, said, written
 
 KIND = re.compile(r"(?mi)^[\s*_`>]*(new idea|sidetrack|change|bug|question|continue)[\s*_`]*·")
 LOCKED = ("new idea", "sidetrack")
 
 
-def stated_kind(said: str) -> str | None:
-    found = KIND.findall(said)
+def stated_kind(text: str) -> str | None:
+    found = KIND.findall(text)
     return found[-1].lower() if found else None
 
 
@@ -54,8 +54,6 @@ def respond(agy: bool, denial: str | None) -> int:
 def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     agy = is_agy(payload)
-    if is_review_child():
-        return respond(agy, None)
     root = repo_root(payload)
     call = (payload.get("toolCall") or {}) if agy else {}
     tool = call.get("name", "") if agy else payload.get("tool_name", "")
@@ -63,10 +61,10 @@ def main() -> int:
     transcript = Path(payload.get("transcriptPath") or payload.get("transcript_path") or "")
     if root is None or tool not in WRITES or not transcript.is_file() or exempt(tool, inputs, root.resolve()):
         return respond(agy, None)
-    said = read_turn(transcript).said
-    if agy and not said.strip():
+    text = said(transcript)
+    if agy and not text.strip():
         return respond(agy, None)
-    return respond(agy, reason(stated_kind(said)))
+    return respond(agy, reason(stated_kind(text)))
 
 
 if __name__ == "__main__":

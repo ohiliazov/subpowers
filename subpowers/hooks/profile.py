@@ -12,7 +12,6 @@ from common import (
     contract,
     has_contract,
     is_agy,
-    is_review_child,
     profile_value,
     render_core,
     repo_root,
@@ -92,9 +91,8 @@ def decision_context(root: Path) -> str | None:
 def main() -> int:
     payload = json.loads(sys.stdin.read() or "{}")
     agy = is_agy(payload)
-    if is_review_child() or (agy and payload.get("invocationNum", 0) != 0):
-        if agy:
-            print("{}")
+    if agy and payload.get("invocationNum", 0) != 0:
+        print("{}")
         return 0
     root = repo_root(payload)
     messages: list[str] = []

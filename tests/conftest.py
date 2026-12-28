@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-LEAKS = ("CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT", "SUBPOWERS_REVIEW_CHILD")
+LEAKS = ("CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT")
 
 
 @pytest.fixture(autouse=True)

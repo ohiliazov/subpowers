@@ -235,3 +235,5 @@ Every command runs from the repository root.
   45 minutes hold only where that cannot be told.
 - 2026-12-28: all five live scenarios have been seen, so task 7 is ticked. Its evidence is in the live audit. Jira was not
   checked: the owner named no project.
+- 2026-12-28: AC1's init skill is gone. The first run does its work, with no setup command
+  (`docs/subpowers/decisions/2026-12-28-no-stop-hooks-no-setup-commands.md`).

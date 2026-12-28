@@ -25,7 +25,7 @@ Goal: the smallest production-grade change that makes the agreed criteria true, 
 2. **Check the size.** More than 1-2 files goes to `subpowers-plan`, an unclear goal to `subpowers-spec`, unexplained
    behaviour to `subpowers-debug`.
 3. **Red.** Write the smallest test for the new behaviour in the project's framework and fixtures, and run the
-   contract's `test-one` with `subpowers-check`'s bounded output. It must fail for the reason the change addresses;
+   contract's `test-one` (without a contract, `subpowers-check` finds it first) with `subpowers-check`'s bounded output. It must fail for the reason the change addresses;
    an import error, a missing fixture or a typo is not red, so fix the test first.
 4. **Green.** Write the minimum code, at production grade, that passes: no stub, no hardcoded expected value, no special
    case for the test's input. Neighbouring tests stay green.

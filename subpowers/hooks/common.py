@@ -3,11 +3,8 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
-import tempfile
 from pathlib import Path
-from typing import NamedTuple
 
 CONTRACTS = (Path(".claude") / "subpowers.md", Path(".agents") / "subpowers.md")
 PROFILE = Path("docs/subpowers/profile.md")
@@ -15,11 +12,6 @@ HOOKS = Path(__file__).resolve().parent
 CORE = HOOKS / "core.md"
 ADHD_REPLY = HOOKS / "reply-adhd.md"
 SETTINGS = {"reply": "plain", "language": "English", "questions": "3"}
-CHILD_ENV = "SUBPOWERS_REVIEW_CHILD"
-TURN_LIMIT = 40_000
-TOOL_LIMIT = 4_000
-SKILL_PATH = re.compile(r"skills/(subpowers-[a-z]+(?:-[a-z]+)*)")
-SKILL_CALL = re.compile(r'"skill": "(?:[\w-]+:)?(subpowers-[a-z]+(?:-[a-z]+)*)"')
 
 _AGY_KEYS = (
     "hookEventName",
@@ -38,13 +30,9 @@ def is_agy(payload: dict) -> bool:
     )
 
 
-def is_review_child() -> bool:
-    return bool(os.environ.get(CHILD_ENV))
-
-
-def git(root: Path, *args: str, env: dict[str, str] | None = None) -> str:
+def git(root: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", *args], cwd=root, env=env, check=True, capture_output=True, text=True, errors="replace"
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True, errors="replace"
     ).stdout.strip()
 
 
@@ -135,32 +123,6 @@ def render_core(root: Path | None) -> str:
     return text
 
 
-def fingerprint(root: Path) -> str:
-    with tempfile.TemporaryDirectory() as tmp:
-        index = Path(tmp) / "index"
-        real = root / git(root, "rev-parse", "--git-path", "index")
-        if real.is_file():
-            shutil.copyfile(real, index)
-        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
-        git(root, "add", "-A", env=env)
-        return git(root, "write-tree", env=env)
-
-
-def state(root: Path, name: str) -> Path:
-    return root / git(root, "rev-parse", "--git-path", "subpowers") / name
-
-
-def read_state(root: Path, name: str) -> str:
-    path = state(root, name)
-    return path.read_text().strip() if path.is_file() else ""
-
-
-def write_state(root: Path, name: str, value: str) -> None:
-    path = state(root, name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(value + "\n")
-
-
 def blocks(entry: dict) -> list:
     content = (entry.get("message") or {}).get("content")
     if isinstance(content, str):
@@ -180,40 +142,12 @@ def texts(entry: dict) -> str:
     )
 
 
-def render(block: dict) -> str | None:
-    if block.get("type") == "text":
-        return f"[assistant message]\n{block.get('text', '')}"
-    if block.get("type") == "tool_use":
-        inputs = json.dumps(block.get("input", {}), ensure_ascii=False)[:TOOL_LIMIT]
-        return f"[tool {block.get('name')}]\n{inputs}"
-    return None
-
-
 def agy_text(entry: dict) -> str:
     for key in ("response", "modified_response", "content", "text", "user_input", "input"):
         value = entry.get(key)
         if isinstance(value, str) and value.strip():
             return value
     return ""
-
-
-def render_agy_entry(entry: dict) -> list[str]:
-    parts = []
-    if text := agy_text(entry):
-        parts.append(f"[assistant message]\n{text}")
-    for call in entry.get("tool_calls") or []:
-        if isinstance(call, dict):
-            inputs = json.dumps(call.get("args", {}), ensure_ascii=False)[:TOOL_LIMIT]
-            parts.append(f"[tool {call.get('name')}]\n{inputs}")
-    return parts
-
-
-class Turn(NamedTuple):
-    user: str = ""
-    previous: str = ""
-    turn: str = ""
-    said: str = ""
-    skills: frozenset[str] = frozenset()
 
 
 def entries(transcript: Path) -> list[dict]:
@@ -226,49 +160,13 @@ def entries(transcript: Path) -> list[dict]:
     return found
 
 
-def skills_in(items: list[dict]) -> frozenset[str]:
-    raw = json.dumps(items, ensure_ascii=False)
-    return frozenset(SKILL_PATH.findall(raw) + SKILL_CALL.findall(raw))
-
-
-def agy_turn(items: list[dict]) -> Turn:
-    starts = [i for i, entry in enumerate(items) if entry.get("type") == "USER_INPUT"]
-    start = starts[-1] if starts else -1
-    before = starts[-2] if len(starts) > 1 else -1
-    previous = [agy_text(e) for e in items[before + 1 : max(start, 0)] if e.get("type") == "PLANNER_RESPONSE"]
-    tail = items[start + 1 :]
-    parts = [rendered for e in tail if e.get("type") == "PLANNER_RESPONSE" for rendered in render_agy_entry(e)]
-    said = [agy_text(e) for e in tail if e.get("type") == "PLANNER_RESPONSE"]
-    return Turn(
-        agy_text(items[start]) if start >= 0 else "",
-        "\n\n".join(p for p in previous if p),
-        "\n\n".join(parts)[-TURN_LIMIT:],
-        "\n\n".join(s for s in said if s),
-        skills_in(tail),
-    )
-
-
-def read_turn(transcript: Path) -> Turn:
+def said(transcript: Path) -> str:
+    """What the assistant has written to the user since their last message."""
     items = entries(transcript)
     if any(entry.get("type") in ("USER_INPUT", "PLANNER_RESPONSE") for entry in items):
-        return agy_turn(items)
-    starts = [i for i, entry in enumerate(items) if real_user(entry)]
-    start = starts[-1] if starts else -1
-    before = starts[-2] if len(starts) > 1 else -1
-    previous = [texts(e) for e in items[before + 1 : max(start, 0)] if e.get("type") == "assistant"]
-    tail = items[start + 1 :]
-    parts = [
-        rendered
-        for entry in tail
-        if entry.get("type") == "assistant"
-        for block in blocks(entry)
-        if isinstance(block, dict) and (rendered := render(block))
-    ]
-    said = [texts(e) for e in tail if e.get("type") == "assistant"]
-    return Turn(
-        texts(items[start]) if start >= 0 else "",
-        "\n\n".join(p for p in previous if p),
-        "\n\n".join(parts)[-TURN_LIMIT:],
-        "\n\n".join(s for s in said if s),
-        skills_in(tail),
-    )
+        starts = [i for i, entry in enumerate(items) if entry.get("type") == "USER_INPUT"]
+        found = [agy_text(e) for e in items[starts[-1] + 1 if starts else 0 :] if e.get("type") == "PLANNER_RESPONSE"]
+    else:
+        starts = [i for i, entry in enumerate(items) if real_user(entry)]
+        found = [texts(e) for e in items[starts[-1] + 1 if starts else 0 :] if e.get("type") == "assistant"]
+    return "\n\n".join(text for text in found if text)

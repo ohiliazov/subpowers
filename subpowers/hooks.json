@@ -40,18 +40,6 @@
           }
         ]
       }
-    ],
-    "Stop": [
-      {
-        "type": "command",
-        "command": "python3 \"./hooks/gate.py\"",
-        "timeout": 600
-      },
-      {
-        "type": "command",
-        "command": "python3 \"./hooks/review.py\"",
-        "timeout": 300
-      }
     ]
   }
 }
