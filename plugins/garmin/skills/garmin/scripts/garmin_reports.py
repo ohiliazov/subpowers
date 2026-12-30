@@ -224,7 +224,7 @@ def format_check(result, from_keychain=False):
     if sources and not any(item["records"] for item in sources.values()):
         lines.append("If you expected records, sync your device with Garmin Connect and check the dates.")
     if from_keychain:
-        lines.append("Used your saved Mac Keychain entry. Future Garmin requests may ask for permission.")
+        lines.append(f"Used your saved {from_keychain} entry. Future Garmin requests may ask for permission.")
     else:
         lines.append("This check did not save your key or give your chat ongoing access.")
     return "\n".join(lines)

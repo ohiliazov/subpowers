@@ -22,7 +22,7 @@ Install at **user scope** to get the skills in every project.
 |:-------|:-------------|
 | [`subpowers`](subpowers) | The workflow this README describes. |
 | [`not-again`](plugins/not-again) | Finds what your agent keeps getting wrong, from its own past sessions. |
-| [`garmin`](plugins/garmin/README.md) | [Download for ChatGPT or Claude, or connect Garmin in Codex or Claude Code](plugins/garmin/README.md). |
+| [`garmin`](plugins/garmin/README.md) | [Connect Garmin on a Mac using the standalone skill](plugins/garmin/README.md). |
 | [`autopilot`](plugins/autopilot) | Works on a goal without you, item by item, until a stop condition you approved is met. |
 
 ```bash

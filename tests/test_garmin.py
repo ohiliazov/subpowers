@@ -477,3 +477,97 @@ def test_mac_setup_does_not_read_or_store(monkeypatch, capsys):
     run.assert_not_called()
     command = json.loads(capsys.readouterr().out)["connect_mac"]
     assert shlex.split(command.split(" && ")[0])[-3:] == ["-T", "", "-w"]
+
+
+def test_connect_validate_before_save(monkeypatch, connection, capsys):
+    import garmin_desktop as desktop
+
+    monkeypatch.delenv("GARMIN_PERSONAL_API_KEY")
+    store = Mock()
+    saved = {}
+    store.get_password.side_effect = lambda *loc: saved.get(loc)
+
+    def save(service, account, key):
+        assert connection.return_value.request.call_count == 1
+        saved[service, account] = key
+
+    store.set_password.side_effect = save
+    store.delete_password.side_effect = lambda *loc: saved.pop(loc)
+    monkeypatch.setattr(desktop, "backend", lambda: store)
+    monkeypatch.setattr(desktop, "prompt", lambda: "user-synthetic")
+    connection.return_value.getresponse.side_effect = [reply(b"fake-token"), reply(b"second-token"), data([])]
+    main(["connect"])
+    assert "Saved" in capsys.readouterr().out
+    monkeypatch.setattr("sys.platform", "darwin")
+    with patch(
+        "subprocess.run", return_value=Mock(returncode=0, stdout=saved[desktop.SERVICE, desktop.ACCOUNT].encode())
+    ):
+        main(["sleep", DAY])
+    assert (
+        connection.return_value.request.call_args_list[1].kwargs["headers"]["Authorization"] == "ApiKey user-synthetic"
+    )
+    main(["disconnect"])
+    assert not saved
+    assert "user-synthetic" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("key", [None, "", "bad key", "rejected-key"])
+def test_failed_connection_preserves_key(key, connection, monkeypatch, capsys):
+    import garmin_desktop as desktop
+
+    monkeypatch.delenv("GARMIN_PERSONAL_API_KEY")
+    store = Mock()
+    store.get_password.return_value = "saved-secret"
+    monkeypatch.setattr(desktop, "backend", lambda: store)
+    monkeypatch.setattr(desktop, "prompt", lambda: key)
+    connection.return_value.getresponse.return_value = reply(status=401)
+    with pytest.raises(SystemExit):
+        main(["reconnect"])
+    store.set_password.assert_not_called()
+    if key != "rejected-key":
+        connection.assert_not_called()
+    err = capsys.readouterr().err
+    assert "rejected-key" not in err and "saved-secret" not in err
+
+
+def test_private_mac_dialog(monkeypatch, capsys):
+    import garmin_desktop as desktop
+
+    monkeypatch.setattr("sys.platform", "darwin")
+    with patch("subprocess.run", return_value=Mock(returncode=0, stdout=b"hidden-value\n")) as run:
+        assert desktop.prompt() == "hidden-value"
+    assert "with hidden answer" in run.call_args.args[0][-1]
+    assert run.call_args.kwargs["capture_output"]
+    assert not capsys.readouterr().out
+
+
+def test_standalone_mac_skill(tmp_path):
+    import sys
+
+    root = SCRIPT.parents[3]
+    build = runpy.run_path(str(root / "build_skill.py"))
+    package = root / "garmin.zip"
+    rebuilt = tmp_path / "garmin.zip"
+    build["build"](rebuilt)
+    with zipfile.ZipFile(package) as archive, zipfile.ZipFile(rebuilt) as expected:
+        assert archive.namelist() == expected.namelist()
+        for name in archive.namelist():
+            assert archive.read(name) == expected.read(name)
+        archive.extractall(tmp_path)
+    result = subprocess.run(
+        [sys.executable, "-I", str(tmp_path / "garmin/scripts/garmin.py"), "capabilities"],
+        cwd=tmp_path,
+        env={"PATH": os.defpath},
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    assert "activities" in json.loads(result.stdout)["range"]
+
+
+def test_mac_dialog_cancelled(monkeypatch):
+    import garmin_desktop as desktop
+
+    monkeypatch.setattr("sys.platform", "darwin")
+    with patch("subprocess.run", return_value=Mock(returncode=1, stderr=b"cancelled (-128)")):
+        assert desktop.prompt() is None

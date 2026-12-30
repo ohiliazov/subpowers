@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import garmin_desktop as desktop
 import garmin_reports as reports
 
 HOST = "personal.connectapi.garmin.com"
@@ -124,7 +125,7 @@ def read_keychain():
     except (OSError, subprocess.TimeoutExpired):
         raise GarminError("Could not open Mac Keychain. Unlock your Mac and retry the Garmin request.") from None
     if result.returncode == 44:
-        raise GarminError("Garmin is not connected. Ask the Garmin skill to connect using Mac Keychain.")
+        raise GarminError("No Garmin key found in Mac Keychain. Ask the Garmin skill to connect.")
     if result.returncode:
         raise GarminError("Mac Keychain access failed. Unlock it and allow the Garmin request when prompted.")
     try:
@@ -134,11 +135,12 @@ def read_keychain():
 
 
 class Client:
-    def __init__(self):
-        self.key = os.environ.pop("GARMIN_PERSONAL_API_KEY", None)
-        self.from_keychain = self.key is None and sys.platform == "darwin"
-        if self.from_keychain:
+    def __init__(self, candidate=None):
+        self.key = candidate if candidate is not None else os.environ.pop("GARMIN_PERSONAL_API_KEY", None)
+        self.from_keychain = None
+        if self.key is None and sys.platform == "darwin":
             self.key = read_keychain()
+            self.from_keychain = "Mac Keychain"
         if not re.fullmatch(r"[!-~]{1,4096}", self.key or ""):
             raise GarminError("No valid key was provided. Ask the Garmin skill for private setup.")
         self.tokens = []
@@ -249,9 +251,15 @@ def project(data, fields):
     return selected
 
 
+CONNECTION_COMMANDS = ("connect", "reconnect", "disconnect")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("resource", choices=[*PATHS, *reports.COMMANDS, "compare-activities", "capabilities", "setup"])
+    parser.add_argument(
+        "resource",
+        choices=[*CONNECTION_COMMANDS, *PATHS, *reports.COMMANDS, "compare-activities", "capabilities", "setup"],
+    )
     parser.add_argument("start", nargs="?", help="ISO date or activity ID")
     parser.add_argument("end", nargs="?", help="inclusive ISO date")
     parser.add_argument("--timezone", default=os.getenv("GARMIN_TIMEZONE"), help="IANA timezone")
@@ -280,6 +288,21 @@ def main(argv=None):
                 node = node.setdefault(part, {})
     if (cmd in STATIC or cmd in ("capabilities", "setup")) and args.start:
         parser.error("This command takes no date")
+    if cmd in CONNECTION_COMMANDS:
+        if args.start or args.end or args.json:
+            parser.error("Connection commands take no extra arguments.")
+        try:
+            if cmd == "disconnect":
+                desktop.disconnect()
+            elif "GARMIN_PERSONAL_API_KEY" in os.environ:
+                raise GarminError(
+                    "An environment key is already configured. Remove it before saving a different connection."
+                )
+            else:
+                desktop.connect(Client, replace=cmd == "reconnect")
+        except GarminError as exc:
+            parser.exit(1, f"{exc}\n")
+        return
     if cmd == "setup":
         reader = Path(__file__).resolve()
         prompt = reader.with_name("session-key.sh")
