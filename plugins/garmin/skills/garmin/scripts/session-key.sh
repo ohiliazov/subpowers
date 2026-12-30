@@ -12,14 +12,14 @@ _garmin_session_key() {
         return 1
     fi
     local candidate
-    printf '%s' 'Garmin key for this shell and its children only (hidden): ' >&2
+    printf '%s' 'Paste your Garmin personal key and press Enter. Nothing will appear as you type: ' >&2
     if ! IFS= read -rs candidate; then
         printf '\nSetup cancelled.\n' >&2
         return 1
     fi
     printf '\n' >&2
     case "$candidate" in
-        ''|*[![:graph:]]*) printf '%s\n' 'Invalid key.' >&2; return 1 ;;
+        ''|*[![:graph:]]*) printf '%s\n' 'That key is empty or contains spaces. Copy the full key and try again.' >&2; return 1 ;;
     esac
     if [ "${#candidate}" -gt 4096 ]; then
         printf '%s\n' 'Invalid key length.' >&2

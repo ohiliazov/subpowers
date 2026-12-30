@@ -135,7 +135,7 @@ def test_check_private_partial(connection, capsys):
         reply(status=429),
     ]
     with pytest.raises(SystemExit) as exc:
-        main(["check", DAY])
+        main(["check", DAY, "--json"])
     output = capsys.readouterr().out
     assert exc.value.code == 2 and "98765" not in output
     result = json.loads(output)
@@ -386,3 +386,94 @@ def test_public_chat_download(tmp_path):
     with zipfile.ZipFile(package) as archive:
         assert archive.namelist() == ["garmin-activities/SKILL.md"]
         assert archive.testzip() is None
+
+
+def test_check_plain_language(connection, capsys):
+    dates = [f"2026-06-0{i}" for i in range(1, 8)]
+    rows = [{"calendarDate": day} for day in dates]
+    activities = [{"activityId": i + 1, "startTimeLocal": dates[i % 5]} for i in range(7)]
+    connection.return_value.getresponse.side_effect = [
+        reply(b"fake-token"),
+        data({"data": rows}),
+        data(rows),
+        data({"hrvSummaries": rows}),
+        data(activities),
+    ]
+    main(["check", DAY])
+    output = capsys.readouterr().out
+    assert "All four checks passed" in output and "7 activities on 5 days" in output
+    assert "did not save your key" in output and "{" not in output
+
+
+def test_check_no_records(connection, capsys):
+    connection.return_value.getresponse.side_effect = [reply(b"fake-token"), *[data([]) for _ in range(4)]]
+    main(["check", DAY])
+    output = capsys.readouterr().out
+    assert "connection successful" in output and "No records" in output and "sync your device" in output
+
+
+@pytest.mark.parametrize("status,expected", [(401, "rejected"), (429, "Wait"), (503, "Try again later")])
+def test_check_login_failure(connection, capsys, status, expected):
+    connection.return_value.getresponse.side_effect = [reply(status=status)]
+    with pytest.raises(SystemExit) as exc:
+        main(["check", DAY])
+    err = capsys.readouterr().err
+    assert exc.value.code == 1 and "check failed" in err and expected in err and "test-key" not in err
+
+
+def test_partial_plain_language(connection, capsys):
+    connection.return_value.getresponse.side_effect = [
+        reply(b"fake-token"),
+        data([]),
+        reply(status=500),
+        data([]),
+        data([]),
+    ]
+    with pytest.raises(SystemExit) as exc:
+        main(["check", DAY])
+    out = capsys.readouterr().out
+    assert exc.value.code == 2 and "some checks failed" in out and "Sleep — Garmin could not" in out
+
+
+def test_mac_keychain_from_new_process(monkeypatch, connection, capsys):
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.delenv("GARMIN_PERSONAL_API_KEY")
+    connection.return_value.getresponse.side_effect = [reply(b"fake-token"), *[data([]) for _ in range(4)]]
+    with patch("subprocess.run", return_value=Mock(returncode=0, stdout=b"synthetic-only\n")) as lookup:
+        main(["check", DAY])
+    assert lookup.call_args.args[0] == [
+        "/usr/bin/security",
+        "find-generic-password",
+        "-s",
+        "Subpowers Garmin",
+        "-a",
+        "personal",
+        "-w",
+    ]
+    assert (
+        connection.return_value.request.call_args_list[0].kwargs["headers"]["Authorization"] == "ApiKey synthetic-only"
+    )
+    output = capsys.readouterr().out
+    assert "saved Mac Keychain" in output and "synthetic-only" not in output
+
+
+@pytest.mark.parametrize("status", [44, 36, 1])
+def test_keychain_denied(monkeypatch, connection, capsys, status):
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.delenv("GARMIN_PERSONAL_API_KEY")
+    with patch("subprocess.run", return_value=Mock(returncode=status, stdout=b"private")), pytest.raises(SystemExit):
+        main(["check", DAY])
+    connection.assert_not_called()
+    err = capsys.readouterr().err
+    assert "Keychain" in err and "private" not in err
+
+
+def test_mac_setup_does_not_read_or_store(monkeypatch, capsys):
+    import shlex
+
+    monkeypatch.setattr("sys.platform", "darwin")
+    with patch("subprocess.run") as run:
+        main(["setup"])
+    run.assert_not_called()
+    command = json.loads(capsys.readouterr().out)["connect_mac"]
+    assert shlex.split(command.split(" && ")[0])[-3:] == ["-T", "", "-w"]

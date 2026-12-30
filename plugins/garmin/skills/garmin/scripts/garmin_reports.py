@@ -187,3 +187,44 @@ def compare_activities(client, first, second):
             key: round(b[key] - a[key], 3) for key in a if a[key] is not None and b[key] is not None
         },
     }
+
+
+def format_check(result, from_keychain=False):
+    sources = result["sources"]
+    errors = result["errors"]
+    if not sources:
+        title = "Garmin check failed. No data sources could be checked."
+    elif errors:
+        title = "Garmin responded, but some checks failed."
+    elif not any(item["records"] for item in sources.values()):
+        title = "Garmin connection successful. No records found for these dates."
+    else:
+        title = "Garmin connection successful. All four checks passed."
+    start = date.fromisoformat(result["start"])
+    end = date.fromisoformat(result["end"])
+    lines = [title, f"{start:%b %d, %Y} through {end:%b %d, %Y}"]
+    names = {"daily": "Daily health", "sleep": "Sleep", "hrv": "Heart rate variability", "activities": "Activities"}
+    for key, name in names.items():
+        if key in errors:
+            reason = errors[key]
+            if reason == "Skipped after stop.":
+                reason = "Skipped because an earlier request failed."
+            lines.append(f"{name} — {reason}")
+            continue
+        item = sources[key]
+        days = item["days"]
+        count = item["records"]
+        if not count:
+            details = "No records for these dates"
+        elif key == "activities":
+            details = f"{count} {'activity' if count == 1 else 'activities'} on {days} {'day' if days == 1 else 'days'}"
+        else:
+            details = f"{days} of 7 days"
+        lines.append(f"{name} — {details}")
+    if sources and not any(item["records"] for item in sources.values()):
+        lines.append("If you expected records, sync your device with Garmin Connect and check the dates.")
+    if from_keychain:
+        lines.append("Used your saved Mac Keychain entry. Future Garmin requests may ask for permission.")
+    else:
+        lines.append("This check did not save your key or give your chat ongoing access.")
+    return "\n".join(lines)

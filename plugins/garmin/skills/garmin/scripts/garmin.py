@@ -9,6 +9,7 @@ import os
 import re
 import shlex
 import ssl
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -85,11 +86,13 @@ def request(path, authorization, binary=False):
         if response.status == 429:
             raise reports.Stop("Garmin rate limit reached. Wait before trying again.")
         if response.status == 401:
-            raise Rejected("Garmin denied access. Check your key, expiry and permissions.")
+            raise Rejected("Garmin rejected the credentials. Check that your personal key is current and try again.")
         if response.status == 403:
-            raise reports.Stop("Garmin denied access. Check permissions.")
+            raise reports.Stop("Garmin denied access. Check your Garmin account permissions.")
         if response.status == 204 and path != TOKEN:
             return b""
+        if 500 <= response.status < 600:
+            raise GarminError("Garmin could not complete the request. Try again later.")
         if response.status != 200:
             raise GarminError(f"Garmin returned HTTP {response.status}.")
         body = response.read(MAX_BYTES + 1)
@@ -99,16 +102,45 @@ def request(path, authorization, binary=False):
             raise GarminError("Incomplete Garmin response.")
         return body
     except (OSError, http.client.HTTPException):
-        raise GarminError("Garmin HTTPS request failed. Check connectivity and TLS trust.") from None
+        raise GarminError("Could not reach Garmin securely. Check your internet connection and try again.") from None
     finally:
         conn.close()
 
 
+KEYCHAIN_ITEM = ["-s", "Subpowers Garmin", "-a", "personal"]
+SECURITY = "/usr/bin/security"
+
+
+def read_keychain():
+    try:
+        result = subprocess.run(
+            [SECURITY, "find-generic-password", *KEYCHAIN_ITEM, "-w"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=90,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise GarminError("Could not open Mac Keychain. Unlock your Mac and retry the Garmin request.") from None
+    if result.returncode == 44:
+        raise GarminError("Garmin is not connected. Ask the Garmin skill to connect using Mac Keychain.")
+    if result.returncode:
+        raise GarminError("Mac Keychain access failed. Unlock it and allow the Garmin request when prompted.")
+    try:
+        return result.stdout.rstrip(b"\r\n").decode("ascii")
+    except UnicodeError:
+        raise GarminError("The saved Garmin key is invalid. Replace it in Keychain Access.") from None
+
+
 class Client:
     def __init__(self):
-        self.key = os.environ.pop("GARMIN_PERSONAL_API_KEY", "")
-        if not re.fullmatch(r"[!-~]{1,4096}", self.key):
-            raise GarminError("Set GARMIN_PERSONAL_API_KEY using local secret settings or source session-key.sh.")
+        self.key = os.environ.pop("GARMIN_PERSONAL_API_KEY", None)
+        self.from_keychain = self.key is None and sys.platform == "darwin"
+        if self.from_keychain:
+            self.key = read_keychain()
+        if not re.fullmatch(r"[!-~]{1,4096}", self.key or ""):
+            raise GarminError("No valid key was provided. Ask the Garmin skill for private setup.")
         self.tokens = []
         self.refresh()
 
@@ -116,7 +148,7 @@ class Client:
         try:
             token = request(TOKEN, "ApiKey " + self.key).strip()
         except GarminError as exc:
-            raise reports.Stop("Garmin token exchange failed. " + str(exc)) from None
+            raise reports.Stop(str(exc)) from None
         if not re.fullmatch(rb"[A-Za-z0-9._~+/-]{1,16384}=*", token):
             raise reports.Stop("Invalid Garmin token response.")
         self.tokens.append(token.decode("ascii"))
@@ -227,6 +259,7 @@ def main(argv=None):
     parser.add_argument("--sport", help="exact Garmin type key for training")
     parser.add_argument("--fields", help="comma-separated dotted JSON paths")
     parser.add_argument("--output", type=Path, help="new .fit file")
+    parser.add_argument("--json", action="store_true", help="Return machine-readable check results")
     args = parser.parse_args(argv)
     cmd = args.resource
     if args.days is not None and cmd not in ("training", "compare"):
@@ -254,7 +287,13 @@ def main(argv=None):
             parser.exit(1, "Invalid installation path or missing prompt. Reinstall Garmin.\n")
         source = "source " + shlex.quote(str(prompt))
         check = shlex.join([sys.executable, "-I", str(reader), "check"])
-        print(json.dumps({"private_check": f"({source} && {check})", "session": source, "check": check}))
+        commands = {"private_check": f"({source} && {check})", "session": source, "check": check}
+        if sys.platform == "darwin":
+            commands["connect_mac"] = (
+                shlex.join([SECURITY, "add-generic-password", *KEYCHAIN_ITEM, "-T", "", "-w"])
+                + " && echo 'Saved to Mac Keychain. Return to your chat and ask Garmin to check your connection.'"
+            )
+        print(json.dumps(commands))
         return
     if cmd == "capabilities":
         print(
@@ -317,10 +356,12 @@ def main(argv=None):
                 result = project(result, fields)
         output = json.dumps(result, allow_nan=False, separators=(",", ":"))
         client.protect(output)
-        print(output)
+        print(reports.format_check(result, client.from_keychain) if cmd == "check" and not args.json else output)
         if cmd in reports.COMMANDS and result["errors"]:
             parser.exit(2)
     except GarminError as exc:
+        if cmd == "check" and not args.json:
+            parser.exit(1, f"Garmin connection check failed. {exc}\nNo key was saved by this check.\n")
         parser.exit(1, f"{exc}\n")
     except (ValueError, RecursionError, OverflowError):
         parser.exit(1, "Invalid Garmin data.\n")

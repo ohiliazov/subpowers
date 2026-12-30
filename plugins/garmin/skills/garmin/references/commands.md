@@ -17,7 +17,7 @@ Download requires --output with a new .fit destination in a trusted private dire
 
 All reports take an optional inclusive end date. --timezone accepts an installed IANA name and overrides GARMIN_TIMEZONE or the system zone. Keep Garmin's sleep calendar date and recorded local activity date even when travelling.
 
-- check counts records and distinct days for daily, sleep, hrv and activities across seven days ending yesterday by default. Empty, failed and untested sources differ.
+- check prints a plain-language result by default. Use check --json for automation. It counts records and distinct days for daily, sleep, hrv and activities across seven days ending yesterday by default. Empty, failed and untested sources differ.
 - day and baseline default to today. Baseline compares one day with each preceding 7, 28 and 90 days. The three historical windows overlap. Compare wellness means, not unequal-duration activity totals.
 - weekly compares the last seven completed days with the seven before them. compare and training accept --days 1 through 90 for two adjacent periods, defaulting to seven. training reads activities alone and accepts --sport with an exact type key. Compare recorded counts, minutes and kilometres within each sport. Check missing measurements first.
 - Wellness means exclude missing, negative and invalid readings. Steps retain observed zeros. Sleep hours exclude naps and unconfirmed or off-wrist records. HRV is last night's average in ms. Body Battery is the daily maximum. Coverage counts records, observed_days counts valid measurements. Failed sources have no totals.
