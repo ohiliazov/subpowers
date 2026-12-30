@@ -375,3 +375,14 @@ def test_public_setup_in_installed_path(tmp_path):
     assert shlex.split(commands["session"]) == ["source", str(home / SCRIPT.name)]
     assert shlex.split(commands["check"])[1:] == ["-I", str(reader), "check"]
     assert commands["private_check"] == "(" + commands["session"] + " && " + commands["check"] + ")"
+
+
+def test_public_chat_download(tmp_path):
+    root = SCRIPT.parents[3]
+    package = root / "garmin-activities.zip"
+    rebuilt = tmp_path / package.name
+    runpy.run_path(str(root / "build_chat.py"))["build"](rebuilt)
+    assert package.read_bytes() == rebuilt.read_bytes()
+    with zipfile.ZipFile(package) as archive:
+        assert archive.namelist() == ["garmin-activities/SKILL.md"]
+        assert archive.testzip() is None

@@ -1,8 +1,42 @@
-# Garmin Personal API for Codex and Claude Code
+# Garmin for ChatGPT, Claude and Codex
 
-Read your own Garmin Connect data and compare training and wellness. Install Garmin independently of the Subpowers workflow. Run the commands for your agent from any directory. No repository checkout, SDK or pip install is needed.
+**Want to compare your runs or rides?** Choose your app below. You don't need a developer account or a code editor.
 
-## Codex
+## ChatGPT and Claude
+
+[Download Garmin Activities](https://raw.githubusercontent.com/ohiliazov/subpowers/main/plugins/garmin/garmin-activities.zip) · [Read what it does](chat/garmin-activities/SKILL.md)
+
+Save the ZIP without opening it. This version analyzes files you choose. It never needs a Garmin key and cannot sync your account.
+
+- **ChatGPT** — Open **Plugins → Skills → Add → Upload from your computer**. Select the ZIP. Review the skill and install it if prompted. [ChatGPT help](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+- **Claude** — Open [Plugins](https://claude.ai/plugins) → **Add → Upload plugin** and choose the ZIP. If your sidebar shows Customize, open **Customize → Skills → + → Create skill → Upload a skill**. [Claude help](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+
+If the upload option is missing, your account or organization may not allow custom skills. You can still attach the activity CSV directly to a chat that supports file analysis.
+
+**Try it first** — Ask “Show me the Garmin Activities demo with fictional runs.”
+
+**Use your own activities** — In [Garmin Connect](https://connect.garmin.com/) on the web, open **Activities → All Activities**. Scroll until the dates you want are loaded, then choose **Export CSV**. [Garmin export help](https://support.garmin.com/en-US/?faq=W1TvTPW8JZ6LfJSfK512Q8)
+
+Remove private columns you don't need, such as locations or activity titles. Attach the CSV to your chat and ask “Compare my last two complete weeks of running.” Your chat service receives the file. Never upload a key or password.
+
+## Codex and Claude Code
+
+For a live connection, open the local app on your computer. Copy the sentence for your app into a new conversation and approve the installation if prompted. These instructions ask the agent to do the installation for you.
+
+**Codex**
+
+> Install the Garmin plugin for me. Run `codex plugin marketplace add ohiliazov/subpowers` then `codex plugin add garmin@subpowers`. If this marketplace is already installed from that source, refresh it instead. Verify installation and tell me how to start a new session. Never ask me for a key in chat.
+
+**Claude Code**
+
+> Install the Garmin plugin for me. Run `claude plugin marketplace add ohiliazov/subpowers` then `claude plugin install garmin@subpowers`. If this marketplace is already installed from that source, refresh it instead. Verify installation and tell me how to start a new session. Never ask me for a key in chat.
+
+Open a new chat and ask **“Help me connect Garmin privately and check whether my data is available.”** The local version needs Python 3.10+ and a Garmin Personal API key. The agent can locate the installed files for you. See [first use](#first-use).
+
+<details>
+<summary>Manual installation for command-line users</summary>
+
+### Codex
 
 ```sh
 codex plugin marketplace add ohiliazov/subpowers
@@ -11,7 +45,7 @@ codex plugin add garmin@subpowers
 
 If you already registered this GitHub marketplace, replace the first command with `codex plugin marketplace upgrade subpowers`.
 
-## Claude Code
+### Claude Code
 
 ```sh
 claude plugin marketplace add ohiliazov/subpowers
@@ -19,6 +53,8 @@ claude plugin install garmin@subpowers
 ```
 
 If already registered, replace the first command with `claude plugin marketplace update subpowers`.
+
+</details>
 
 ## First use
 
