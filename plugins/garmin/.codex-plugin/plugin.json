@@ -1,6 +1,6 @@
 {
   "name": "garmin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Read your own Garmin Connect activities and wellness data through the Personal API.",
   "author": {
     "name": "Oleksandr Hiliazov"
@@ -14,6 +14,5 @@
       "Compare my last two weeks of running."
     ]
   },
-  "onboardingSkill": "./skills/garmin/SKILL.md",
-  "requires_local_executor": true
+  "onboardingSkill": "./skills/garmin/SKILL.md"
 }

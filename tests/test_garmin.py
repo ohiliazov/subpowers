@@ -628,3 +628,16 @@ def test_environment_disconnect_does_not_remove_other_account(connection, capsys
         main(["disconnect"])
     delete.assert_not_called()
     assert "at its source" in capsys.readouterr().err
+
+
+def test_network_secret_placeholder_only_used_for_token_exchange(monkeypatch, connection, capsys):
+    marker = "synthetic-vault-placeholder"
+    monkeypatch.setenv("GARMIN_PERSONAL_API_KEY", marker)
+    conn = connection.return_value
+    conn.getresponse.side_effect = [reply(b"temporary-token"), data([])]
+    main(["sleep", DAY, "--env-only"])
+    auth, read = conn.request.call_args_list
+    assert auth.kwargs["headers"]["Authorization"] == f"ApiKey {marker}"
+    assert read.kwargs["headers"]["Authorization"] == "Bearer temporary-token"
+    assert all(call.args[0] == "personal.connectapi.garmin.com" for call in connection.call_args_list)
+    assert capsys.readouterr().out == "[]\n"

@@ -1,6 +1,6 @@
 {
   "name": "garmin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Read your own Garmin Connect activities and wellness data through the Personal API.",
   "author": {
     "name": "Oleksandr Hiliazov"

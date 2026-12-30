@@ -1,8 +1,12 @@
-# Connect Garmin on your Mac
+# Connect Garmin
 
 Ask about your latest ride, last night’s sleep or your weekly training. This independent skill reads your own Garmin Connect data directly from Garmin.
 
-## Install
+## Codex Cloud on iPhone or Mac
+
+[Set up a personal network secret](skills/garmin/references/hosts.md#codex-cloud-network-secret-setup) in a private environment on web or desktop. Then select that environment in Codex on your phone. OpenAI stores the credential and the task can access Garmin data. This route has not been tested end to end with Garmin.
+
+## Install on your Mac
 
 [Download the Garmin skill](https://raw.githubusercontent.com/ohiliazov/subpowers/main/plugins/garmin/garmin.zip) · [Review the skill](skills/garmin/SKILL.md)
 
@@ -28,7 +32,7 @@ Future chats on the same Mac can use that Keychain entry. Ask **“Reconnect Gar
 
 ## Availability and privacy
 
-Live reads require a local Mac session with permission to run Python 3.10 or later and access Garmin. Saving a new connection also requires a private window and Keychain access. The assistant installs the Keychain library in an isolated environment during setup. **Independent iPhone and hosted chats cannot use this local skill to connect.** Do not upload a key or paste it into a conversation.
+Local reads require a Mac session with permission to run Python 3.10 or later and access Garmin. Saving a new connection also requires a private window and Keychain access. The assistant installs the Keychain library in an isolated environment during setup. Ordinary mobile chats cannot access Mac Keychain. Do not upload a key or paste it into a conversation.
 
 The key goes to Garmin to obtain an access token. The reader keeps the token in memory. Programs authorized to read the Keychain entry can access the key. Your assistant receives the requested results, which may be processed by a remote model. A preconfigured GARMIN_PERSONAL_API_KEY takes precedence over Keychain.
 
