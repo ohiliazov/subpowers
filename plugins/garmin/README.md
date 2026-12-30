@@ -25,11 +25,13 @@ For a live connection, open the local app on your computer. Copy the sentence fo
 
 **Codex**
 
-> Install the Garmin plugin for me. Run `codex plugin marketplace add ohiliazov/subpowers` then `codex plugin add garmin@subpowers`. If this marketplace is already installed from that source, refresh it instead. Verify installation and tell me how to start a new session. Never ask me for a key in chat.
+> Install Garmin in my actual Codex user profile. Check the subpowers marketplace first. Use the existing ohiliazov/subpowers source or its verified local checkout if it already lists Garmin. If absent, register it with `codex plugin marketplace add ohiliazov/subpowers`. Only refresh a registered Git source if Garmin is missing. Run `codex plugin add garmin@subpowers` if needed. If the sandbox blocks network access or writing the user plugin cache, request permission for the specific blocked command and retry it. Keep security settings intact. Verify Garmin is installed and enabled and tell me how to open a new chat. Never ask for a key in chat.
 
 **Claude Code**
 
-> Install the Garmin plugin for me. Run `claude plugin marketplace add ohiliazov/subpowers` then `claude plugin install garmin@subpowers`. If this marketplace is already installed from that source, refresh it instead. Verify installation and tell me how to start a new session. Never ask me for a key in chat.
+> Install Garmin in my actual Claude user profile. Check the subpowers marketplace first. Use the existing ohiliazov/subpowers source or its verified local checkout if it already lists Garmin. If absent, register it with `claude plugin marketplace add ohiliazov/subpowers`. Only refresh a registered Git source if Garmin is missing. Run `claude plugin install garmin@subpowers` if needed. If the sandbox blocks network access or writing the user plugin cache, request permission for the specific blocked command and retry it. Keep security settings intact. Verify Garmin is installed and enabled and tell me how to open a new chat. Never ask for a key in chat.
+
+If the app cannot request permission, open the manual installation section below and run the commands in your own terminal. Leave the app’s security settings enabled.
 
 Open a new chat and ask **“Help me connect Garmin privately and check whether my data is available.”** The local version needs Python 3.10+ and a Garmin Personal API key. The agent can locate the installed files for you. See [first use](#first-use).
 
@@ -43,7 +45,7 @@ codex plugin marketplace add ohiliazov/subpowers
 codex plugin add garmin@subpowers
 ```
 
-If you already registered this GitHub marketplace, replace the first command with `codex plugin marketplace upgrade subpowers`.
+If already registered, skip the first command. Only run `codex plugin marketplace upgrade subpowers` if Garmin is missing from the Git marketplace.
 
 ### Claude Code
 
@@ -52,7 +54,7 @@ claude plugin marketplace add ohiliazov/subpowers
 claude plugin install garmin@subpowers
 ```
 
-If already registered, replace the first command with `claude plugin marketplace update subpowers`.
+If already registered, skip the first command. Only run `claude plugin marketplace update subpowers` if Garmin is missing from the Git marketplace.
 
 </details>
 
