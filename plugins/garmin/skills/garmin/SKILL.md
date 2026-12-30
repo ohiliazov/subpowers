@@ -7,11 +7,16 @@ Use Garmin exclusively. If unavailable, explain the connection issue and stop. N
 
 Use the trusted local Python 3.10+ reader for personal non-commercial reads. Resolve paths from this SKILL.md. Run from this directory or pass the absolute script path. Never inspect credentials, expand them in a command, dump the environment, enable tracing, ask for a password or accept keys in chat.
 
-## First use
+## Connection and persistence
 
-On setup, connect or reconnect, follow [private desktop setup](references/desktop.md). Offer a masked local connection saved across chats. Handle all technical steps for the user. Never give them shell commands by default. If the host cannot execute locally on macOS, explain that a live connection is unavailable and stop. Never run setup in a cloud environment.
+For setup or a question about saved access, run `python3 -I scripts/garmin.py environment` first in the actual agent session. This offline probe prints only status. Never inspect the environment yourself. Never ask for a secret in chat, change host security filters, save a key in settings or configure ordinary cloud variables. If there is no trusted local Mac execution, explain the limitation and stop. A mobile chat cannot use Mac credentials independently.
 
-For normal requests use an available local Python 3.10+ interpreter. The reader retrieves the saved Mac Keychain entry without any extra packages. Resolve the script relative to this installed skill. Attempt the narrowest requested read. An existing GARMIN_PERSONAL_API_KEY from a trusted host takes precedence. If the reader lacks access, offer desktop setup. Never inspect the key. If the user specifically wants a one-time private terminal test, the offline setup command returns private_check. Explain before they run it that this discards the key and their chat will stay disconnected.
+- When the host supplies GARMIN_PERSONAL_API_KEY, verify with `python3 -I scripts/garmin.py verify --env-only`. It authenticates without reading health records. Use --env-only on subsequent data requests in this conversation. Do not start Keychain setup, install packages or copy the key. If the key is malformed or rejected, stop and ask the user to correct it at its source.
+- For an environment-only request always use --env-only, including in a new chat. If absent, explain that the host did not pass it. Never silently switch accounts or use Keychain for this request. A shared environment exposes the key to other commands. Only use a trusted environment the user has configured.
+- For a missing variable on a Mac where the user wants saved access, offer [private Mac setup](references/desktop.md). For an explicit Keychain replacement or removal follow the same guide. Only remove the saved entry on request. Do not give terminal commands by default.
+- Never claim the host saved the key from a successful probe or a second process. To test across conversations, ask the user to open a fresh local chat and say “Verify Garmin using only the agent environment.” Repeat the environment-only verification there. State the credential source and whether Garmin accepted it. This cannot prove how the host stores it.
+
+For normal requests, try the narrowest requested read directly. By default an injected key takes priority over Mac Keychain. Use a local Python 3.10+ interpreter and resolve the script relative to this installed skill. The reader needs no additional packages to use an existing connection.
 
 ## Select the narrowest command
 

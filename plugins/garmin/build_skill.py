@@ -8,6 +8,7 @@ FILES = (
     "SKILL.md",
     "references/commands.md",
     "references/desktop.md",
+    "references/hosts.md",
     "scripts/garmin.py",
     "scripts/garmin_desktop.py",
     "scripts/garmin_reports.py",

@@ -12,6 +12,12 @@ In **Codex**, **ChatGPT desktop with local Codex**, or **Claude Code**, open a l
 
 Approve the installation if prompted. Choose **Set up** if offered or open a fresh local conversation and say **“Connect Garmin.”**
 
+## Already configured a key?
+
+Ask **“Verify Garmin using only the agent environment.”** This checks whether the current session can sign in with GARMIN_PERSONAL_API_KEY without reading health data or using Keychain. Try the same question in a new conversation to test access there. Never paste the value into chat. A shared environment lets other commands read it.
+
+The skill cannot save a variable in its parent app. On Mac, use the private connection below for persistence when your agent does not supply the key. [Which hosts support this?](skills/garmin/references/hosts.md)
+
 ## Connect once
 
 1. [Create a Garmin personal key](https://developer.garmin.com/gc-developer-program/personal/personal-api/). **Never paste the key into chat.**
@@ -22,7 +28,7 @@ Future chats on the same Mac can use that Keychain entry. Ask **“Reconnect Gar
 
 ## Availability and privacy
 
-Live reads require a local Mac session with permission to run Python 3.10 or later, open a private window and access Garmin and Keychain. The assistant installs the Keychain library in an isolated environment during setup. **Independent iPhone and hosted chats cannot use this local skill to connect.** Do not upload a key or paste it into a conversation.
+Live reads require a local Mac session with permission to run Python 3.10 or later and access Garmin. Saving a new connection also requires a private window and Keychain access. The assistant installs the Keychain library in an isolated environment during setup. **Independent iPhone and hosted chats cannot use this local skill to connect.** Do not upload a key or paste it into a conversation.
 
 The key goes to Garmin to obtain an access token. The reader keeps the token in memory. Programs authorized to read the Keychain entry can access the key. Your assistant receives the requested results, which may be processed by a remote model. A preconfigured GARMIN_PERSONAL_API_KEY takes precedence over Keychain.
 

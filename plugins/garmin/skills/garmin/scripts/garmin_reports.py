@@ -226,5 +226,7 @@ def format_check(result, from_keychain=False):
     if from_keychain:
         lines.append(f"Used your saved {from_keychain} entry. Future Garmin requests may ask for permission.")
     else:
-        lines.append("This check did not save your key or give your chat ongoing access.")
+        lines.append(
+            "Used GARMIN_PERSONAL_API_KEY for this session. This check did not save your key. Future chats need the host to supply it again."
+        )
     return "\n".join(lines)

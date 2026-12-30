@@ -571,3 +571,60 @@ def test_mac_dialog_cancelled(monkeypatch):
     monkeypatch.setattr("sys.platform", "darwin")
     with patch("subprocess.run", return_value=Mock(returncode=1, stderr=b"cancelled (-128)")):
         assert desktop.prompt() is None
+
+
+def test_environment_across_processes(tmp_path):
+    import sys
+
+    marker = "synthetic-private-value"
+    for injected in (True, True, False):
+        env = {"PATH": os.defpath}
+        if injected:
+            env["GARMIN_PERSONAL_API_KEY"] = marker
+        result = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT.with_name("garmin.py")), "environment"],
+            check=False,
+            env=env,
+            cwd=tmp_path,
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode == (0 if injected else 1)
+        assert marker not in result.stdout + result.stderr
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("args", [["verify"], ["check"], ["sleep", DAY], ["connect"], ["disconnect"]])
+@pytest.mark.parametrize("key", [None, "", "bad\nvalue"])
+def test_env_only_never_uses_saved_credentials(connection, monkeypatch, args, key, capsys):
+    monkeypatch.setattr("sys.platform", "darwin")
+    if key is None:
+        monkeypatch.delenv("GARMIN_PERSONAL_API_KEY")
+    else:
+        monkeypatch.setenv("GARMIN_PERSONAL_API_KEY", key)
+    with patch("subprocess.run") as lookup, patch("garmin_desktop.backend") as store, pytest.raises(SystemExit):
+        main([*args, "--env-only"])
+    lookup.assert_not_called()
+    store.assert_not_called()
+    connection.assert_not_called()
+    assert "bad\nvalue" not in capsys.readouterr().err
+
+
+def test_verify_env_only_no_health_reads(connection, capsys, monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    connection.return_value.getresponse.return_value = reply(b"private-token")
+    with patch("subprocess.run") as lookup:
+        main(["verify", "--env-only"])
+    lookup.assert_not_called()
+    connection.return_value.request.assert_called_once()
+    assert connection.return_value.request.call_args.args[0] == "POST"
+    result = capsys.readouterr()
+    assert "accepted" in result.out and "GARMIN_PERSONAL_API_KEY" in result.out
+    assert not result.err and "private-token" not in result.out and "test-key" not in result.out
+
+
+def test_environment_disconnect_does_not_remove_other_account(connection, capsys):
+    with patch("garmin_desktop.disconnect") as delete, pytest.raises(SystemExit):
+        main(["disconnect"])
+    delete.assert_not_called()
+    assert "at its source" in capsys.readouterr().err

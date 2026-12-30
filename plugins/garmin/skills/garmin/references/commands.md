@@ -35,3 +35,13 @@ python3.12 -m venv "$HOME/.venvs/garmin-personal"
 ```
 
 Use the injected variable only. Do not pass keys as arguments or use file fallback. The SDK caches bearer tokens under ~/.config/garmin by default and cannot disable that cache. Avoid this path for memory-only use.
+
+## Check the credential source
+
+- `environment` checks only for a well-formed GARMIN_PERSONAL_API_KEY. No network request or Keychain access. It does not expose a fingerprint or the value.
+- `verify --env-only` exchanges the injected key with Garmin without requesting personal records. Missing, invalid and rejected credentials fail without Keychain fallback.
+- `verify` reports the source that authenticated. `check` also reads four wellness and activity sources.
+- Append `--env-only` to any data read or report to prevent fallback, even if a different account is saved on the Mac.
+- To disconnect an environment key, remove it in the supplying host and restart sessions that inherited it. The skill cannot modify its parent process or revoke other copies.
+
+See [host support](hosts.md) before discussing persistence or secure configuration.

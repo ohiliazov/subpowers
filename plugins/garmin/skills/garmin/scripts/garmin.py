@@ -134,9 +134,22 @@ def read_keychain():
         raise GarminError("The saved Garmin key is invalid. Replace it in Keychain Access.") from None
 
 
+ENV_NAME = "GARMIN_PERSONAL_API_KEY"
+
+
+def environment_key(required=False):
+    key = os.environ.pop(ENV_NAME, None)
+    if key is None:
+        if required:
+            raise GarminError("This session did not supply GARMIN_PERSONAL_API_KEY. Keychain was not used.")
+    elif not re.fullmatch(r"[!-~]{1,4096}", key):
+        raise GarminError("The supplied GARMIN_PERSONAL_API_KEY is empty or malformed. Check its source.")
+    return key
+
+
 class Client:
-    def __init__(self, candidate=None):
-        self.key = candidate if candidate is not None else os.environ.pop("GARMIN_PERSONAL_API_KEY", None)
+    def __init__(self, candidate=None, *, env_only=False):
+        self.key = candidate if candidate is not None else environment_key(required=env_only)
         self.from_keychain = None
         if self.key is None and sys.platform == "darwin":
             self.key = read_keychain()
@@ -258,7 +271,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "resource",
-        choices=[*CONNECTION_COMMANDS, *PATHS, *reports.COMMANDS, "compare-activities", "capabilities", "setup"],
+        choices=[
+            *CONNECTION_COMMANDS,
+            *PATHS,
+            *reports.COMMANDS,
+            "compare-activities",
+            "capabilities",
+            "setup",
+            "environment",
+            "verify",
+        ],
     )
     parser.add_argument("start", nargs="?", help="ISO date or activity ID")
     parser.add_argument("end", nargs="?", help="inclusive ISO date")
@@ -268,6 +290,9 @@ def main(argv=None):
     parser.add_argument("--fields", help="comma-separated dotted JSON paths")
     parser.add_argument("--output", type=Path, help="new .fit file")
     parser.add_argument("--json", action="store_true", help="Return machine-readable check results")
+    parser.add_argument(
+        "--env-only", action="store_true", help="Require GARMIN_PERSONAL_API_KEY without Keychain fallback"
+    )
     args = parser.parse_args(argv)
     cmd = args.resource
     if args.days is not None and cmd not in ("training", "compare"):
@@ -286,18 +311,37 @@ def main(argv=None):
             node = fields
             for part in field.split("."):
                 node = node.setdefault(part, {})
-    if (cmd in STATIC or cmd in ("capabilities", "setup")) and args.start:
+    if (cmd in STATIC or cmd in ("capabilities", "setup", "environment", "verify")) and args.start:
         parser.error("This command takes no date")
+    if cmd == "environment":
+        try:
+            environment_key(required=True)
+        except GarminError as exc:
+            parser.exit(1, f"{exc}\n")
+        print("This session supplied GARMIN_PERSONAL_API_KEY. Garmin access and future availability are unverified.")
+        return
+    if cmd == "verify":
+        try:
+            client = Client(env_only=args.env_only)
+        except GarminError as exc:
+            parser.exit(1, f"Garmin sign-in failed. {exc}\n")
+        except OSError:
+            parser.exit(1, "Could not establish a secure connection to Garmin.\n")
+        source = client.from_keychain or ENV_NAME
+        print(f"Garmin accepted the key from {source} in this session. No health data was requested.")
+        return
+    if args.env_only and cmd in (*CONNECTION_COMMANDS, "setup"):
+        parser.error("Manage environment credentials through the host's private settings.")
     if cmd in CONNECTION_COMMANDS:
         if args.start or args.end or args.json:
             parser.error("Connection commands take no extra arguments.")
         try:
-            if cmd == "disconnect":
-                desktop.disconnect()
-            elif "GARMIN_PERSONAL_API_KEY" in os.environ:
+            if ENV_NAME in os.environ:
                 raise GarminError(
-                    "An environment key is already configured. Remove it before saving a different connection."
+                    "An environment key is configured. Change or remove it at its source. Keychain was not changed."
                 )
+            elif cmd == "disconnect":
+                desktop.disconnect()
             else:
                 desktop.connect(Client, replace=cmd == "reconnect")
         except GarminError as exc:
@@ -364,7 +408,7 @@ def main(argv=None):
             parser.error("Expected a past or current report date after year 1")
         start, end = first.isoformat(), last.isoformat()
     try:
-        client = Client()
+        client = Client(env_only=args.env_only)
         if cmd in reports.COMMANDS:
             result = reports.report(
                 client, cmd, first, args.days or 7, today, args.timezone or "system local", args.sport
