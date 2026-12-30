@@ -1,0 +1,13 @@
+{
+  "name": "garmin",
+  "version": "1.0.0",
+  "description": "Read your own Garmin Connect activities and wellness data through the Personal API.",
+  "author": {
+    "name": "Oleksandr Hiliazov"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Garmin Personal API",
+    "category": "Productivity"
+  }
+}

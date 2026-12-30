@@ -23,6 +23,12 @@
       "source": "./plugins/autopilot",
       "description": "Hand over a goal once. It works item by item, lands only what passes your checks, and goes on until a stop condition you agreed to is met.",
       "category": "workflow"
+    },
+    {
+      "name": "garmin",
+      "source": "./plugins/garmin",
+      "description": "Read your own Garmin Connect activities and wellness data through the Personal API.",
+      "category": "productivity"
     }
   ]
 }

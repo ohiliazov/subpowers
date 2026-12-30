@@ -7,6 +7,18 @@
       "source": { "source": "local", "path": "./plugins/not-again" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"
+    },
+    {
+      "name": "garmin",
+      "source": {
+        "source": "local",
+        "path": "./plugins/garmin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
     }
   ]
 }

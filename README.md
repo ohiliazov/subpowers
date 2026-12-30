@@ -22,6 +22,7 @@ Install at **user scope** to get the skills in every project.
 |:-------|:-------------|
 | [`subpowers`](subpowers) | The workflow this README describes. |
 | [`not-again`](plugins/not-again) | Finds what your agent keeps getting wrong, from its own past sessions. |
+| [`garmin`](plugins/garmin/README.md) | Read Garmin Connect data in Codex or Claude Code. [Install and connect](plugins/garmin/README.md#first-use). |
 | [`autopilot`](plugins/autopilot) | Works on a goal without you, item by item, until a stop condition you approved is met. |
 
 ```bash
